@@ -1,7 +1,6 @@
 class VibeKit < Formula
   desc "Spec-first workflow kit for coding agents"
   homepage "https://github.com/LennardZuendorf/vibe"
-  version "0.4.0"
   license "MIT"
 
   on_macos do
