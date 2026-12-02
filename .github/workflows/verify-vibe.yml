@@ -60,4 +60,4 @@ jobs:
             echo "no network to github.com; skipping brew audit --online"
             exit 0
           fi
-          brew audit --strict --online "$tap/vibe"
+          brew audit --strict --online "$tap/vibe-kit"

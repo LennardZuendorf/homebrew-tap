@@ -15,5 +15,5 @@ no cask and no desktop application: vibe ships one CLI binary.
 
 Version 0.4.0. The formula is rendered from the release assets in
 [LennardZuendorf/vibe](https://github.com/LennardZuendorf/vibe) by
-`scripts/release/homebrew.sh`; do not edit it by hand. `brew upgrade vibe` moves to a
+`scripts/release/homebrew.sh`; do not edit it by hand. `brew upgrade vibe-kit` moves to a
 newer stable release. Upstream release notes and the changelog live in that repository.
