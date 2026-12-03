@@ -1,0 +1,19 @@
+# Vibe Kit
+
+```sh
+brew install LennardZuendorf/tap/vibe-kit
+```
+
+The formula is `vibe-kit`; the command it installs is `vibe`. It also creates
+`vibekit`, `vibe-spec` and `vibe-flow` as symlinks to the same binary — `vibekit` for
+when another tool already owns the name `vibe`, and the two legacy names so existing
+scripts and installed hooks keep working.
+
+macOS installs the native arm64 or Intel build. Homebrew on Linux installs the static
+musl build for x86_64 or aarch64, so no particular glibc version is required. There is
+no cask and no desktop application: vibe ships one CLI binary.
+
+Version 0.4.0. The formula is rendered from the release assets in
+[LennardZuendorf/vibe](https://github.com/LennardZuendorf/vibe) by
+`scripts/release/homebrew.sh`; do not edit it by hand. `brew upgrade vibe-kit` moves to a
+newer stable release. Upstream release notes and the changelog live in that repository.
