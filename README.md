@@ -45,5 +45,5 @@ an existing version tag or download.
 
 Definitions are generated from the verified release manifest in
 [LennardZuendorf/shards](https://github.com/LennardZuendorf/shards).
-Version 0.1.0. Candidate-local definitions are for disposable native CI only.
+Version 0.4.0. Candidate-local definitions are for disposable native CI only.
 Public installation is available only after the release and this tap are published.

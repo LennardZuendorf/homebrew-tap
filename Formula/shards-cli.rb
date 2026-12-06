@@ -1,18 +1,18 @@
 class ShardsCli < Formula
   desc "Markdown task manager and MCP server for humans and agents"
   homepage "https://github.com/LennardZuendorf/shards"
-  license "MIT"
+  license :cannot_represent
 
   depends_on :macos
 
   on_macos do
     on_arm do
-      url "https://github.com/LennardZuendorf/shards/releases/download/v0.1.0/shards-cli-0.1.0-aarch64-apple-darwin.tar.gz"
-      sha256 "4b5ea28ec514e9b1e9b5f4b1357d5650eaf7a6542b95200f62be8d7222dc920c"
+      url "https://github.com/LennardZuendorf/shards/releases/download/v0.4.0/shards-cli-0.4.0-aarch64-apple-darwin.tar.gz"
+      sha256 "08a8928056290278f7a5cefaf00c506412e2539e885d472af4d4429f9e7c95ff"
     end
     on_intel do
-      url "https://github.com/LennardZuendorf/shards/releases/download/v0.1.0/shards-cli-0.1.0-x86_64-apple-darwin.tar.gz"
-      sha256 "090477d9550bc73d705a7856fe2360fd0ab8ffa7b4d184bae1820e92fee2194c"
+      url "https://github.com/LennardZuendorf/shards/releases/download/v0.4.0/shards-cli-0.4.0-x86_64-apple-darwin.tar.gz"
+      sha256 "29fdcb8b5813a6b6a709b6095fd80d2bc55395721af05770db26bfec85b8fe3e"
     end
   end
   conflicts_with "crystal", because: "both install a shards executable"
