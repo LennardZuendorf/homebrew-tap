@@ -1,49 +1,44 @@
-# Homebrew tap
+# LennardZuendorf/tap
 
-## Vibe Kit
+Homebrew tap for LennardZuendorf projects. One tap serves several products; each
+package names the project that owns it.
 
-```sh
-brew install LennardZuendorf/tap/vibe-kit
-vibe install
-```
+| Package | Install | Owner |
+|---|---|---|
+| `vibe-kit` (formula) | `brew install LennardZuendorf/tap/vibe-kit` | [LennardZuendorf/vibe](https://github.com/LennardZuendorf/vibe) |
+| `shards-cli` (formula) | `brew install LennardZuendorf/tap/shards-cli` | [LennardZuendorf/shards](https://github.com/LennardZuendorf/shards) |
+| `shards` (cask, desktop app) | `brew install --cask LennardZuendorf/tap/shards` | [LennardZuendorf/shards](https://github.com/LennardZuendorf/shards) |
 
-`vibe-kit` puts the `vibe` binary on your PATH; `vibe install` then wires it into the
-agents it finds (Claude Code, Codex, Droid, OpenCode, Hermes, OMP). Brew only installs the
-binary and never edits agent configuration. Run `vibe doctor` to see what is connected.
-`brew upgrade vibe-kit` moves to a newer release; run `vibe install` again afterwards.
-macOS and Linux, x86_64 and arm64. Details: [README.vibe.md](README.vibe.md).
+The authoritative list is [`packages.json`](packages.json).
 
-## Shards
+## Package notes
 
-Install the CLI and the actual MCP executable:
+**vibe-kit** puts the `vibe` binary on your PATH and installs nothing else. Run `vibe install`
+afterwards to wire it into your agents, and `vibe doctor` to see what is connected.
+macOS and Linux, x86_64 and arm64.
 
-```sh
-brew install LennardZuendorf/tap/shards-cli
-```
+**shards-cli** installs `shards` and `shards-mcp` with shell completions. It conflicts with
+Homebrew's `crystal` formula, which also installs a `shards` executable: choose one before
+installing. The `shards` cask installs the desktop app and depends on `shards-cli`.
+Requires macOS 13.3 or later. The macOS builds have no Developer ID signature or
+notarization; if macOS blocks the first launch, use System Settings → Privacy & Security →
+Open Anyway.
 
-Install the desktop app plus the CLI/MCP dependency:
+Uninstall with `brew uninstall vibe-kit`, `brew uninstall shards-cli` or
+`brew uninstall --cask shards`. No uninstall removes a vault or configuration.
 
-```sh
-brew install --cask LennardZuendorf/tap/shards
-```
+## Layout and ownership
 
-The formula owns `shards`, `shards-mcp` and shell completions. The app contains
-private tools matching its version. Removing the app leaves the formula installed.
-Crystal's `crystal` formula also installs `shards` and conflicts with this formula. Select which executable
-you want before installing; do not force-overwrite another package's links.
+- Every package is a file in `Formula/` or `Casks/`, named after its token, and listed in
+  `packages.json` with its owning project.
+- A project's publisher writes only its own listed files. It never writes `README.md`,
+  `packages.json`, `scripts/` or `.github/`; those belong to the tap.
+- A formula or cask's `homepage` must name its owning project.
+- Stable releases only. A prerelease is never published here, and a publisher never moves the
+  tap to an older version.
+- Adding a project: add its packages to `packages.json` and the files beside it, then publish
+  from that project.
 
-Requires macOS 13.3 or later. These releases have no Developer ID signature or
-Apple notarization. If macOS blocks the first launch, use System Settings →
-Privacy & Security → Open Anyway. See [Apple's instructions](https://support.apple.com/en-us/102445).
-The packages do not disable Gatekeeper or remove quarantine.
-
-`brew upgrade` obtains newer fixed releases. `brew uninstall --cask shards`
-removes the app. `brew uninstall shards-cli` removes the tools. No uninstall or
-zap hook deletes a vault or configuration. Back up your data before changing
-versions. A rollback requires retained, verified release bytes; never replace
-an existing version tag or download.
-
-Definitions are generated from the verified release manifest in
-[LennardZuendorf/shards](https://github.com/LennardZuendorf/shards).
-Version 0.4.0. Candidate-local definitions are for disposable native CI only.
-Public installation is available only after the release and this tap are published.
+`node scripts/check-tap.mjs check` validates the registry and the layout. CI runs it with the
+Ruby syntax, `brew style`, `brew audit` and an install and test of every package on each
+runner its platforms name.
