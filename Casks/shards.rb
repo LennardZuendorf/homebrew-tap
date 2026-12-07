@@ -1,11 +1,11 @@
 cask "shards" do
   arch arm: "aarch64-apple-darwin", intel: "x86_64-apple-darwin"
 
-  version "0.4.0"
-  sha256 arm:   "366f56ef4d5334d6e0ad6b8e3ebaa8f87e26ffb41a19ac47dc4c2d3eacb9df7e",
-         intel: "a3e3e7cad1541e3e751f33d54db5bfca63c9de711b31535db5a9d46067d8bf54"
+  version "0.4.1"
+  sha256 arm:   "d5a6a41278be6e60d1ab3341cdede5b9409fcdf7b34d3e148c6d1c85fc0d9077",
+         intel: "1a0a6fe342fbc8deadfd571eee8206d86be00f9507ae4253db3cbcbeb0f0d2d4"
 
-  url "https://github.com/LennardZuendorf/shards/releases/download/v0.4.0/Shards-0.4.0-#{arch}.dmg"
+  url "https://github.com/LennardZuendorf/shards/releases/download/v0.4.1/Shards-0.4.1-#{arch}.dmg"
   name "Shards"
   desc "Multiplayer Markdown task manager for humans and agents"
   homepage "https://github.com/LennardZuendorf/shards"
