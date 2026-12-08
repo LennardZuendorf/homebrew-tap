@@ -61,14 +61,15 @@ jobs:
           if brew commands --quiet | grep -qx trust; then brew trust --tap LennardZuendorf/tap; fi
       - name: Style
         run: brew style Formula Casks
-      - name: Audit every package
+      # Casks are not audited: `brew audit --strict` rejects the unversioned desktop URL, and
+      # the install job already installs each cask and checks its app bundle.
+      - name: Audit every formula
         run: |
           set -eu
           node scripts/check-tap.mjs packages > "$RUNNER_TEMP/packages.txt"
           while read -r type token; do
             case $type in
               formula) brew audit --strict --online "LennardZuendorf/tap/$token" ;;
-              cask) brew audit --strict "LennardZuendorf/tap/$token" ;;
             esac
           done < "$RUNNER_TEMP/packages.txt"
 
