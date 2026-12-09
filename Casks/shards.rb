@@ -10,17 +10,23 @@ cask "shards" do
   desc "Multiplayer Markdown task manager for humans and agents"
   homepage "https://github.com/LennardZuendorf/shards"
 
-  depends_on formula: "LennardZuendorf/tap/shards-cli"
-  depends_on macos: :ventura
+  # macOS-only, and must stay inside this block: Homebrew evaluates the whole cask while loading the
+  # tap, and MacOS/MacOSVersion do not exist on Linux, so a top-level guard makes the entire tap
+  # unreadable there ("Cannot tap lennardzuendorf/tap: invalid syntax in tap") and takes every other
+  # formula in it down too, including vibe-kit. On Linux this is a stub Homebrew declines to install.
+  on_macos do
+    depends_on formula: "LennardZuendorf/tap/shards-cli"
+    depends_on macos: :ventura
 
-  app "Shards.app"
+    app "Shards.app"
 
-  # Homebrew release dependencies cannot express the required minor-version floor.
-  odie "Shards requires macOS 13.3 or later." if MacOS.version < MacOSVersion.new("13.3")
+    # Homebrew release dependencies cannot express the required minor-version floor.
+    odie "Shards requires macOS 13.3 or later." if MacOS.version < MacOSVersion.new("13.3")
 
-  caveats <<~EOS
-    Requires macOS 13.3 or later.
-    This application has no Developer ID signature or Apple notarization.
-    If macOS blocks the first launch, use System Settings > Privacy & Security > Open Anyway.
-  EOS
+    caveats <<~EOS
+      Requires macOS 13.3 or later.
+      This application has no Developer ID signature or Apple notarization.
+      If macOS blocks the first launch, use System Settings > Privacy & Security > Open Anyway.
+    EOS
+  end
 end
