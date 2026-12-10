@@ -102,8 +102,8 @@ jobs:
             case $type in
               formula) brew audit --strict --online "LennardZuendorf/tap/$token" ;;
               # livecheck_version fails whenever upstream has a newer release than the tap, which
-              # is publisher state, not a defect in the PR under test.
-              cask) brew audit --strict --online --except=livecheck_version --cask "LennardZuendorf/tap/$token" ;;
+              # is publisher state, not a defect in the PR under test. hosting_with_livecheck calls it too.
+              cask) brew audit --strict --online --except=livecheck_version,hosting_with_livecheck --cask "LennardZuendorf/tap/$token" ;;
               *) echo "unknown package type: $type" >&2; exit 1 ;;
             esac
           done < "$RUNNER_TEMP/packages.txt"
