@@ -19,8 +19,9 @@ macOS and Linux, x86_64 and arm64.
 
 **shards-cli** installs `shards` and `shards-mcp` with shell completions. It conflicts with
 Homebrew's `crystal` formula, which also installs a `shards` executable: choose one before
-installing. The `shards` cask installs the desktop app and depends on `shards-cli`.
-Requires macOS 13.3 or later. The macOS builds have no Developer ID signature or
+installing. macOS on x86_64 and arm64; Linux on x86_64 only.
+The `shards` cask installs the desktop app and depends on `shards-cli`. It is macOS-only and
+requires macOS 13.3 or later. The macOS builds have no Developer ID signature or
 notarization; if macOS blocks the first launch, use System Settings → Privacy & Security →
 Open Anyway.
 

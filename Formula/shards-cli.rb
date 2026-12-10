@@ -3,8 +3,6 @@ class ShardsCli < Formula
   homepage "https://github.com/LennardZuendorf/shards"
   license :cannot_represent
 
-  depends_on :macos
-
   on_macos do
     on_arm do
       url "https://github.com/LennardZuendorf/shards/releases/download/v0.4.1/shards-cli-0.4.1-aarch64-apple-darwin.tar.gz"
@@ -13,6 +11,14 @@ class ShardsCli < Formula
     on_intel do
       url "https://github.com/LennardZuendorf/shards/releases/download/v0.4.1/shards-cli-0.4.1-x86_64-apple-darwin.tar.gz"
       sha256 "cfe423cf3982cf45a50f91895a05efc1c1fe4d6fd60e8901b812e67ffe31090c"
+    end
+  end
+  # Linux: the release ships a linux artifact and `depends_on :macos` used to make this
+  # formula unloadable there ("formula requires at least a URL").
+  on_linux do
+    on_intel do
+      url "https://github.com/LennardZuendorf/shards/releases/download/v0.4.1/shards-cli-0.4.1-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "8f6328bb2b78629ba5ed8dc2f2c8f990b38c7e96ba16fdda916811892f201dbb"
     end
   end
   conflicts_with "crystal", because: "both install a shards executable"

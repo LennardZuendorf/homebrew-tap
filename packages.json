@@ -6,7 +6,7 @@
       "token": "shards-cli",
       "type": "formula",
       "project": "LennardZuendorf/shards",
-      "platforms": ["macos"]
+      "platforms": ["macos", "linux"]
     },
     {
       "token": "shards",
