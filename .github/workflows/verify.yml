@@ -44,6 +44,36 @@ jobs:
       - id: plan
         run: echo "matrix=$(node scripts/check-tap.mjs matrix)" >> "$GITHUB_OUTPUT"
 
+  load:
+    name: loads on every platform (${{ matrix.runner }})
+    needs: registry
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Both hosts: a constant that only exists on macOS (MacOS) passes readall on a macOS host.
+        runner: [ubuntu-24.04, macos-15]
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Put Linuxbrew on PATH
+        if: runner.os == 'Linux'
+        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+      # `brew tap` readall-validates every formula and cask across simulated OS/arch, so one
+      # package that fails to load on any platform (a missing arch URL, a macOS-only constant)
+      # makes the whole shared tap untappable there. Install jobs cannot see it: they tap a local
+      # checkout on their own platform only.
+      - name: Tap and readall every OS and arch
+        run: |
+          set -eu
+          brew tap --custom-remote LennardZuendorf/tap "$GITHUB_WORKSPACE"
+          if brew commands --quiet | grep -qx trust; then brew trust --tap LennardZuendorf/tap; fi
+          brew readall --os=all --arch=all LennardZuendorf/tap
+
   audit:
     name: style and audit
     needs: registry
