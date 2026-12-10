@@ -101,7 +101,9 @@ jobs:
           while read -r type token; do
             case $type in
               formula) brew audit --strict --online "LennardZuendorf/tap/$token" ;;
-              cask) brew audit --strict --online --cask "LennardZuendorf/tap/$token" ;;
+              # livecheck_version fails whenever upstream has a newer release than the tap, which
+              # is publisher state, not a defect in the PR under test.
+              cask) brew audit --strict --online --except=livecheck_version --cask "LennardZuendorf/tap/$token" ;;
               *) echo "unknown package type: $type" >&2; exit 1 ;;
             esac
           done < "$RUNNER_TEMP/packages.txt"
