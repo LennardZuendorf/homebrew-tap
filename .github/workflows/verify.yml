@@ -1,42 +1,118 @@
 name: Verify tap
+
+# One workflow for every package in packages.json. Projects publish only their own
+# files (see README.md); this workflow proves the whole tap parses, audits and installs.
+
 on:
   push:
+    branches: [main]
   pull_request:
+
 permissions:
   contents: read
+
 jobs:
-  verify:
-    strategy:
-      matrix:
-        os: [macos-15, macos-15-intel]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+  registry:
+    name: registry, layout and syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Registry and layout
+        run: |
+          set -eu
+          node scripts/check-tap.mjs check
+          node --test scripts/check-tap.test.mjs
       - name: Ruby syntax
         run: |
-          ruby -c Formula/shards-cli.rb
-          ruby -c Casks/shards.rb
-      - name: Tap style
-        run: brew style Formula/shards-cli.rb Casks/shards.rb
-      - name: Install and test public tools
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
+          set -eu
+          for file in Formula/*.rb Casks/*.rb; do ruby -c "$file"; done
+
+  plan:
+    name: install plan
+    needs: registry
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: plan
+        run: echo "matrix=$(node scripts/check-tap.mjs matrix)" >> "$GITHUB_OUTPUT"
+
+  audit:
+    name: style and audit
+    needs: registry
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      # --online audits call the GitHub API; anonymous calls share a 60/hour limit per runner IP.
+      HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Tap
         run: |
+          set -eu
           brew tap --custom-remote LennardZuendorf/tap "$GITHUB_WORKSPACE"
           if brew commands --quiet | grep -qx trust; then brew trust --tap LennardZuendorf/tap; fi
-          brew install LennardZuendorf/tap/shards-cli
-          brew test LennardZuendorf/tap/shards-cli
-      - name: Desktop dependency and removal
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
+      - name: Style
+        run: brew style Formula Casks
+      - name: Audit every package
         run: |
-          mkdir -p "$RUNNER_TEMP/shards-apps"
-          brew install --cask --appdir="$RUNNER_TEMP/shards-apps" LennardZuendorf/tap/shards
-          test -d "$RUNNER_TEMP/shards-apps/Shards.app"
-          brew uninstall --cask LennardZuendorf/tap/shards
-          brew test LennardZuendorf/tap/shards-cli
-      - name: Audit stable metadata
-        run: brew audit --strict LennardZuendorf/tap/shards-cli
+          set -eu
+          node scripts/check-tap.mjs packages > "$RUNNER_TEMP/packages.txt"
+          while read -r type token; do
+            case $type in
+              formula) brew audit --strict --online "LennardZuendorf/tap/$token" ;;
+              cask) brew audit --strict --online --cask "LennardZuendorf/tap/$token" ;;
+              *) echo "unknown package type: $type" >&2; exit 1 ;;
+            esac
+          done < "$RUNNER_TEMP/packages.txt"
+
+  install:
+    name: ${{ matrix.token }} on ${{ matrix.runner }}
+    needs: [registry, plan]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      TOKEN: ${{ matrix.token }}
+      APP: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # The Ubuntu image ships Linuxbrew but does not put it on PATH.
+      - name: Put Linuxbrew on PATH
+        if: runner.os == 'Linux'
+        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+      - name: Tap
+        run: |
+          set -eu
+          brew tap --custom-remote LennardZuendorf/tap "$GITHUB_WORKSPACE"
+          if brew commands --quiet | grep -qx trust; then brew trust --tap LennardZuendorf/tap; fi
+      - name: Formula install and test
+        if: matrix.type == 'formula'
+        run: |
+          set -eu
+          brew install "LennardZuendorf/tap/$TOKEN"
+          brew test "LennardZuendorf/tap/$TOKEN"
+      - name: Cask install, app check and removal
+        if: matrix.type == 'cask'
+        run: |
+          set -eu
+          apps="$RUNNER_TEMP/apps"
+          mkdir -p "$apps"
+          brew install --cask --appdir="$apps" "LennardZuendorf/tap/$TOKEN"
+          test -d "$apps/$APP"
+          brew uninstall --cask "LennardZuendorf/tap/$TOKEN"
