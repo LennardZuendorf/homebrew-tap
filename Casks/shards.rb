@@ -5,7 +5,7 @@ cask "shards" do
   sha256 arm:   "d5a6a41278be6e60d1ab3341cdede5b9409fcdf7b34d3e148c6d1c85fc0d9077",
          intel: "1a0a6fe342fbc8deadfd571eee8206d86be00f9507ae4253db3cbcbeb0f0d2d4"
 
-  url "https://github.com/LennardZuendorf/shards/releases/download/v0.4.1/Shards-0.4.1-#{arch}.dmg"
+  url "https://github.com/LennardZuendorf/shards/releases/download/v#{version}/Shards-#{version}-#{arch}.dmg"
   name "Shards"
   desc "Multiplayer Markdown task manager for humans and agents"
   homepage "https://github.com/LennardZuendorf/shards"
