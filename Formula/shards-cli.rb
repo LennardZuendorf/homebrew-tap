@@ -13,14 +13,16 @@ class ShardsCli < Formula
       sha256 "cfe423cf3982cf45a50f91895a05efc1c1fe4d6fd60e8901b812e67ffe31090c"
     end
   end
-  # Linux: the release ships a linux artifact and `depends_on :macos` used to make this
-  # formula unloadable there ("formula requires at least a URL").
+  # 0.4.1 has no aarch64-linux build. A URL on on_linux itself keeps the formula loadable on
+  # arm64 Linux (brew tap loads every formula for every OS/arch); depends_on arch refuses the
+  # install there. The next shards release renders per-arch Linux URLs and replaces this.
   on_linux do
-    on_intel do
-      url "https://github.com/LennardZuendorf/shards/releases/download/v0.4.1/shards-cli-0.4.1-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "8f6328bb2b78629ba5ed8dc2f2c8f990b38c7e96ba16fdda916811892f201dbb"
-    end
+    url "https://github.com/LennardZuendorf/shards/releases/download/v0.4.1/shards-cli-0.4.1-x86_64-unknown-linux-gnu.tar.gz"
+    sha256 "8f6328bb2b78629ba5ed8dc2f2c8f990b38c7e96ba16fdda916811892f201dbb"
+
+    depends_on arch: :x86_64
   end
+
   conflicts_with "crystal", because: "both install a shards executable"
 
   def install
