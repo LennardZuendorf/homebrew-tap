@@ -5,27 +5,22 @@ class ShardsCli < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/LennardZuendorf/shards/releases/download/v0.4.1/shards-cli-0.4.1-aarch64-apple-darwin.tar.gz"
-      sha256 "246f55d9bea5f16ce684d9192e382a47848b6b657d6f9c1d9c4131166b00e965"
+      url "https://github.com/LennardZuendorf/shards/releases/download/v0.5.1/shards-cli-0.5.1-aarch64-apple-darwin.tar.gz"
+      sha256 "1d5d00bb8c003733877dd2074948a9eb67b0b3a272f876fbfe9ffa9883d619b6"
     end
     on_intel do
-      url "https://github.com/LennardZuendorf/shards/releases/download/v0.4.1/shards-cli-0.4.1-x86_64-apple-darwin.tar.gz"
-      sha256 "cfe423cf3982cf45a50f91895a05efc1c1fe4d6fd60e8901b812e67ffe31090c"
+      url "https://github.com/LennardZuendorf/shards/releases/download/v0.5.1/shards-cli-0.5.1-x86_64-apple-darwin.tar.gz"
+      sha256 "1ff2758bdf4eb410b2a351ec49bb44dd783d4b14c262fc942c80536572c14531"
     end
   end
   on_linux do
-    # 0.4.1 has no aarch64-linux build. brew tap loads every formula for every OS/arch, so arm64
-    # Linux still needs a URL to load; depends_on arch refuses the install there. The next shards
-    # release renders a real aarch64-linux URL and replaces this block.
     on_arm do
-      url "https://github.com/LennardZuendorf/shards/releases/download/v0.4.1/shards-cli-0.4.1-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "8f6328bb2b78629ba5ed8dc2f2c8f990b38c7e96ba16fdda916811892f201dbb"
-
-      depends_on arch: :x86_64
+      url "https://github.com/LennardZuendorf/shards/releases/download/v0.5.1/shards-cli-0.5.1-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "9cdf5bcac9c02973ea04fdf02974e08c91f9e1450483f0411bac53f8e57112a0"
     end
     on_intel do
-      url "https://github.com/LennardZuendorf/shards/releases/download/v0.4.1/shards-cli-0.4.1-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "8f6328bb2b78629ba5ed8dc2f2c8f990b38c7e96ba16fdda916811892f201dbb"
+      url "https://github.com/LennardZuendorf/shards/releases/download/v0.5.1/shards-cli-0.5.1-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "386621d29becebcdc7a4ab2678538d3ffeac2243cf88fc232378c7272f57d07c"
     end
   end
   conflicts_with "crystal", because: "both install a shards executable"
