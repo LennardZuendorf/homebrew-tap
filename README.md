@@ -8,6 +8,7 @@ package names the project that owns it.
 | `vibe-kit` (formula) | `brew install LennardZuendorf/tap/vibe-kit` | [LennardZuendorf/vibe](https://github.com/LennardZuendorf/vibe) |
 | `shards-cli` (formula) | `brew install LennardZuendorf/tap/shards-cli` | [LennardZuendorf/shards](https://github.com/LennardZuendorf/shards) |
 | `shards` (cask, desktop app) | `brew install --cask LennardZuendorf/tap/shards` | [LennardZuendorf/shards](https://github.com/LennardZuendorf/shards) |
+| `rproxy` (formula) | `brew install LennardZuendorf/tap/rproxy` | [LennardZuendorf/proxy](https://github.com/LennardZuendorf/proxy) |
 
 The authoritative list is [`packages.json`](packages.json).
 
