@@ -20,6 +20,12 @@
       "type": "formula",
       "project": "LennardZuendorf/vibe",
       "platforms": ["macos", "linux"]
+    },
+    {
+      "token": "rproxy",
+      "type": "formula",
+      "project": "LennardZuendorf/proxy",
+      "platforms": ["macos", "linux"]
     }
   ]
 }
