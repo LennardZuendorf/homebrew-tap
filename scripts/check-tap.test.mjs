@@ -86,3 +86,27 @@ test('the install matrix runs casks only on macOS and formulae on every platform
   assert.equal(include.find(entry => entry.token === 'shards').app, 'Shards.app');
   assert.equal(include.find(entry => entry.token === 'vibe-kit').app, '');
 });
+
+import './check-rproxy-version.test.mjs';
+import { checkPullRequest } from './check-rproxy-version.mjs';
+import { execFileSync } from 'node:child_process';
+
+test('PR check reads the base commit and rejects a removed rproxy formula', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tap-pr-'));
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  git('init', '-q');
+  git('config', 'user.email', 'test@example.com');
+  git('config', 'user.name', 'Test');
+  mkdirSync(join(root, 'Formula'));
+  writeFileSync(join(root, 'Formula/rproxy.rb'), 'base formula');
+  git('add', '.');
+  git('commit', '-qm', 'base');
+  const sha = git('rev-parse', 'HEAD');
+  const event = join(root, 'event.json');
+  writeFileSync(event, JSON.stringify({ pull_request: { base: { sha } } }));
+  execFileSync('rm', [join(root, 'Formula/rproxy.rb')]);
+  assert.throws(() => checkPullRequest(root, { GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: event }), /removed/);
+  assert.doesNotThrow(() => checkPullRequest(root, { GITHUB_EVENT_NAME: 'push' }));
+  writeFileSync(event, JSON.stringify({ pull_request: { base: { sha: '--help' } } }));
+  assert.throws(() => checkPullRequest(root, { GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: event }), /base commit SHA/);
+});
