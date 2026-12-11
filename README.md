@@ -43,3 +43,12 @@ Uninstall with `brew uninstall vibe-kit`, `brew uninstall shards-cli` or
 `node scripts/check-tap.mjs check` validates the registry and the layout. CI runs it with the
 Ruby syntax, `brew style`, `brew audit` and an install and test of every package on each
 runner its platforms name.
+
+## Release ordering protection
+
+Require pull requests for `main` and require the **registry, layout and syntax** status check
+from **Verify tap**. Enable the branch protection option **Require branches to be up to date
+before merging**. The check compares `rproxy` with the pull request base commit and rejects
+removal, an older version, or changed URLs or hashes for the same version. Requiring an
+up-to-date branch makes that comparison run again after another release merges. Apply these
+rules to administrators and bypass roles as well if they must not bypass release ordering.
