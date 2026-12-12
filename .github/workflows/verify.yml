@@ -148,3 +148,140 @@ jobs:
           brew install --cask --appdir="$apps" "LennardZuendorf/tap/$TOKEN"
           test -d "$apps/$APP"
           brew uninstall --cask "LennardZuendorf/tap/$TOKEN"
+
+  fetch:
+    name: every download URL and hash
+    needs: registry
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Tap
+        run: |
+          set -eu
+          brew tap --custom-remote LennardZuendorf/tap "$GITHUB_WORKSPACE"
+          if brew commands --quiet | grep -qx trust; then brew trust --tap LennardZuendorf/tap; fi
+      - name: Fetch every package for every OS and arch
+        run: |
+          set -eu
+          node scripts/check-tap.mjs packages > "$RUNNER_TEMP/packages.txt"
+          while read -r type token; do
+            case $type in
+              formula) brew fetch --force --os=all --arch=all "LennardZuendorf/tap/$token" ;;
+              cask) brew fetch --force --cask --os=macos --arch=all "LennardZuendorf/tap/$token" ;;
+              *) echo "unknown package type: $type" >&2; exit 1 ;;
+            esac
+          done < "$RUNNER_TEMP/packages.txt"
+
+  # The single required status check: one stable name that is green only when every gate is.
+  verify:
+    name: verify
+    needs: [registry, plan, load, audit, install, fetch]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      NEEDS: ${{ toJSON(needs) }}
+    steps:
+      - name: Every gate succeeded
+        run: |
+          set -eu
+          printf '%s\n' "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          printf '%s\n' "$NEEDS" | jq -e 'all(.[]; .result == "success")' > /dev/null
+
+  # After a merge to main, prove the published tap installs from GitHub (not the workspace).
+  public-changes:
+    name: changed packages
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      formulae: ${{ steps.diff.outputs.formulae }}
+      casks: ${{ steps.diff.outputs.casks }}
+      linux: ${{ steps.diff.outputs.linux }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: diff
+        run: |
+          set -eu
+          changed=$(git diff --name-only --diff-filter=AM HEAD^ HEAD)
+          formulae=$(printf '%s\n' "$changed" | sed -n 's|^Formula/\(.*\)\.rb$|\1|p' | jq -R . | jq -sc .)
+          casks=$(printf '%s\n' "$changed" | sed -n 's|^Casks/\(.*\)\.rb$|\1|p' | jq -R . | jq -sc .)
+          linux='[]'
+          for token in $(printf '%s' "$formulae" | jq -r '.[]'); do
+            if node scripts/check-tap.mjs matrix | jq -e --arg t "$token" '.include[] | select(.token == $t and (.runner | startswith("ubuntu")))' > /dev/null; then
+              linux=$(printf '%s' "$linux" | jq -c --arg t "$token" '. + [$t]')
+            fi
+          done
+          {
+            echo "formulae=$formulae"
+            echo "casks=$casks"
+            echo "linux=$linux"
+          } >> "$GITHUB_OUTPUT"
+
+  public-formulae:
+    name: public ${{ matrix.token }} on ${{ matrix.runner }}
+    needs: public-changes
+    if: needs.public-changes.outputs.formulae != '[]'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
+        token: ${{ fromJSON(needs.public-changes.outputs.formulae) }}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      TOKEN: ${{ matrix.token }}
+      LINUX: ${{ needs.public-changes.outputs.linux }}
+    steps:
+      - name: Skip Linux for macOS-only formulae
+        id: gate
+        run: |
+          if [ "$RUNNER_OS" = Linux ] && ! printf '%s' "$LINUX" | jq -e --arg t "$TOKEN" 'index($t)' > /dev/null; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Put Linuxbrew on PATH
+        if: steps.gate.outputs.run == 'true' && runner.os == 'Linux'
+        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+      - name: Install and test from the public tap
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          set -eu
+          brew tap LennardZuendorf/tap
+          if brew commands --quiet | grep -qx trust; then brew trust --tap LennardZuendorf/tap; fi
+          brew install "LennardZuendorf/tap/$TOKEN"
+          brew test "LennardZuendorf/tap/$TOKEN"
+
+  public-casks:
+    name: public ${{ matrix.token }} cask
+    needs: public-changes
+    if: needs.public-changes.outputs.casks != '[]'
+    runs-on: macos-15
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        token: ${{ fromJSON(needs.public-changes.outputs.casks) }}
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      TOKEN: ${{ matrix.token }}
+    steps:
+      - name: Install and remove from the public tap
+        run: |
+          set -eu
+          brew tap LennardZuendorf/tap
+          if brew commands --quiet | grep -qx trust; then brew trust --tap LennardZuendorf/tap; fi
+          apps="$RUNNER_TEMP/apps"
+          mkdir -p "$apps"
+          brew install --cask --appdir="$apps" "LennardZuendorf/tap/$TOKEN"
+          brew uninstall --cask "LennardZuendorf/tap/$TOKEN"

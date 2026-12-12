@@ -20,11 +20,14 @@ macOS and Linux, x86_64 and arm64.
 
 **shards-cli** installs `shards` and `shards-mcp` with shell completions. It conflicts with
 Homebrew's `crystal` formula, which also installs a `shards` executable: choose one before
-installing. macOS on x86_64 and arm64; Linux on x86_64 only.
+installing. macOS and Linux, x86_64 and arm64.
 The `shards` cask installs the desktop app and depends on `shards-cli`. It is macOS-only and
 requires macOS 13.3 or later. The macOS builds have no Developer ID signature or
 notarization; if macOS blocks the first launch, use System Settings → Privacy & Security →
 Open Anyway.
+
+**rproxy** installs the single `rproxy` binary and nothing else apart from license notices
+in `pkgshare`. macOS 15 or later and Linux, x86_64 and arm64.
 
 Uninstall with `brew uninstall vibe-kit`, `brew uninstall shards-cli` or
 `brew uninstall --cask shards`. No uninstall removes a vault or configuration.
@@ -33,23 +36,33 @@ Uninstall with `brew uninstall vibe-kit`, `brew uninstall shards-cli` or
 
 - Every package is a file in `Formula/` or `Casks/`, named after its token, and listed in
   `packages.json` with its owning project.
-- A project's publisher writes only its own listed files. It never writes `README.md`,
-  `packages.json`, `scripts/` or `.github/`; those belong to the tap.
+- Products no longer write tap files. The tap's reconciler (`publish.yml`) renders and
+  commits every package file; only the tap changes `README.md`, `packages.json`, `scripts/`
+  or `.github/`.
 - A formula or cask's `homepage` must name its owning project.
 - Stable releases only. A prerelease is never published here, and a publisher never moves the
   tap to an older version.
-- Adding a project: add its packages to `packages.json` and the files beside it, then publish
-  from that project.
+- Adding a project: add its packages to `packages.json`, give the project a
+  `packaging/homebrew/render`, then run the reconciler.
 
 `node scripts/check-tap.mjs check` validates the registry and the layout. CI runs it with the
 Ruby syntax, `brew style`, `brew audit` and an install and test of every package on each
 runner its platforms name.
 
-## Release ordering protection
+## How releases arrive
 
-Require pull requests for `main` and require the **registry, layout and syntax** status check
-from **Verify tap**. Enable the branch protection option **Require branches to be up to date
-before merging**. The check compares every package with the pull request base commit (`scripts/check-release-order.mjs`) and rejects
-removal, an older version, or changed URLs or hashes for the same version. Requiring an
-up-to-date branch makes that comparison run again after another release merges. Apply these
-rules to administrators and bypass roles as well if they must not bypass release ordering.
+- **Contract.** Each product has `packaging/homebrew/render <release-dir> <out-dir>` at its
+  release tag. After a stable release is public, the product sends `repository_dispatch`
+  (`event_type: release`) to this repo using `HOMEBREW_TAP_TOKEN`. That step fails if the
+  token is missing.
+- **`publish.yml`** reconciles all projects: it renders each through its render script at its
+  tag and opens one `publish/<repo>` PR per project with squash auto-merge, which lands after
+  `verify` passes. A failed project turns the run red without blocking the others. The
+  release-ordering check (`scripts/check-release-order.mjs`) rejects removal, an older
+  version, or changed URLs or hashes for the same version.
+- **Manual recovery:** `gh workflow run publish.yml -R LennardZuendorf/homebrew-tap`.
+- **Owner settings, once:**
+  1. Allow auto-merge in the repository settings.
+  2. Create a fine-grained PAT on this repo only with Contents read/write and Pull requests
+     read/write. Store it as `HOMEBREW_TAP_TOKEN` in homebrew-tap, vibe, shards and proxy.
+  3. In the ruleset "Main Protection", require the check `verify` and up-to-date branches.
