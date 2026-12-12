@@ -111,12 +111,18 @@ function pr(project, version, dir) {
   console.log(`${branch}: PR #${number} set to auto-merge`);
 }
 
+// Heads the retired release flow or a hand-opened PR used: release/<name>-* and <token>-*.
+export function isLegacyHead(head, project, packages) {
+  const names = [repoName(project), ...packages.filter(pkg => pkg.project === project).map(pkg => pkg.token)];
+  return names.some(name => head.startsWith(`release/${name}-`)) || packages.some(pkg => pkg.project === project && head.startsWith(`${pkg.token}-`));
+}
+
 function close(project) {
-  const repo = repoName(project), tap = tapRepo();
-  const heads = [repo, ...registry().filter(pkg => pkg.project === project).map(pkg => pkg.token)].map(name => `release/${name}-`);
+  const tap = tapRepo();
+  const packages = registry();
   for (const pull of openPulls()) {
     const ref = pull.head.ref;
-    if (ref !== branchFor(project) && !heads.some(prefix => ref.startsWith(prefix))) continue;
+    if (ref !== branchFor(project) && !isLegacyHead(ref, project, packages)) continue;
     api(['-X', 'POST', `repos/${tap}/issues/${pull.number}/comments`, '-f', `body=The tap already has the latest ${project} release; closing.`]);
     api(['-X', 'PATCH', `repos/${tap}/pulls/${pull.number}`, '-f', 'state=closed']);
     console.log(`closed #${pull.number} (${ref})`);

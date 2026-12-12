@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { branchFor, exitCodeFor, planAll, upToDate } from './publish.mjs';
+import { branchFor, exitCodeFor, isLegacyHead, planAll, upToDate } from './publish.mjs';
 
 const pkgs = [
   { token: 'shards-cli', type: 'formula', project: 'LennardZuendorf/shards' },
@@ -51,13 +51,22 @@ test('planAll ignores the dispatch label', () => {
 });
 
 test('exitCodeFor fails only when a project errored', () => {
-  assert.equal(exitCodeFor([{ action: 'render' }, { action: 'none' }, { action: 'close' }]), 0);
+  assert.equal(exitCodeFor([{ action: 'render' }, { action: 'close' }, { action: 'close' }]), 0);
   assert.equal(exitCodeFor([{ action: 'render' }, { action: 'error' }]), 1);
   assert.equal(exitCodeFor([]), 0);
 });
 
 test('branchFor names the branch after the repository', () => {
   assert.equal(branchFor('LennardZuendorf/shards'), 'publish/shards');
+});
+
+test('isLegacyHead matches retired release and hand-opened heads only', () => {
+  const packages = JSON.parse(readFileSync(new URL('../packages.json', import.meta.url), 'utf8')).packages;
+  assert.equal(isLegacyHead('release/shards-0.5.1', 'LennardZuendorf/shards', packages), true);
+  assert.equal(isLegacyHead('release/rproxy-0.1.0', 'LennardZuendorf/proxy', packages), true);
+  assert.equal(isLegacyHead('vibe-kit-0.6.1', 'LennardZuendorf/vibe', packages), true);
+  assert.equal(isLegacyHead('claude/foo', 'LennardZuendorf/vibe', packages), false);
+  assert.equal(isLegacyHead('publish/vibe', 'LennardZuendorf/vibe', packages), false);
 });
 
 const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, encoding: 'utf8' }).trim();

@@ -58,11 +58,24 @@ runner its platforms name.
 - **`publish.yml`** reconciles all projects: it renders each through its render script at its
   tag and opens one `publish/<repo>` PR per project with squash auto-merge, which lands after
   `verify` passes. A failed project turns the run red without blocking the others. The
-  release-ordering check (`scripts/check-release-order.mjs`) rejects removal, an older
-  version, or changed URLs or hashes for the same version.
+  release-ordering check (`scripts/check-release-order.mjs`) runs in `verify.yml`'s `registry`
+  job through `node scripts/check-tap.mjs check`. It rejects removal, an older version, or
+  changed URLs or hashes for the same version.
 - **Manual recovery:** `gh workflow run publish.yml -R LennardZuendorf/homebrew-tap`.
 - **Owner settings, once:**
   1. Allow auto-merge in the repository settings.
   2. Create a fine-grained PAT on this repo only with Contents read/write and Pull requests
      read/write. Store it as `HOMEBREW_TAP_TOKEN` in homebrew-tap, vibe, shards and proxy.
   3. In the ruleset "Main Protection", require the check `verify` and up-to-date branches.
+
+  Until auto-merge has been proven once (a first successful unattended merge), a reconciler
+  PR may wait for a manual merge.
+
+- **Migration order (one time):**
+  1. Merge open PR #10 (vibe-kit 0.6.1) by hand under the current ruleset.
+  2. Merge this tap change.
+  3. Switch the ruleset's required check to `verify`.
+  4. Merge the vibe, shards and proxy changes in any order.
+
+  Existing release tags have no `packaging/homebrew/render`, so a tap that is behind them
+  would fail the first reconcile.
