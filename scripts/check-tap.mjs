@@ -5,7 +5,7 @@
 //   node scripts/check-tap.mjs check     validate the registry and the tap layout
 //   node scripts/check-tap.mjs packages  one "<type> <token>" line per package
 //   node scripts/check-tap.mjs matrix    JSON install matrix: one entry per package and runner
-import { checkPullRequest } from './check-rproxy-version.mjs';
+import { checkAll } from './check-release-order.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -81,7 +81,7 @@ function main(argv, root) {
   if (command === 'check') {
     const problems = layoutProblems(root, registry);
     if (problems.length) { for (const problem of problems) console.error(`tap: ${problem}`); process.exitCode = 1; return; }
-    checkPullRequest(root);
+    checkAll(root, registry.packages);
     console.log(`tap ok: ${registry.packages.length} packages in ${registry.tap}`);
   } else if (command === 'packages') {
     for (const pkg of registry.packages) console.log(`${pkg.type} ${pkg.token}`);

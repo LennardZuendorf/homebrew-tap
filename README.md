@@ -49,7 +49,7 @@ runner its platforms name.
 
 Require pull requests for `main` and require the **registry, layout and syntax** status check
 from **Verify tap**. Enable the branch protection option **Require branches to be up to date
-before merging**. The check compares `rproxy` with the pull request base commit and rejects
+before merging**. The check compares every package with the pull request base commit (`scripts/check-release-order.mjs`) and rejects
 removal, an older version, or changed URLs or hashes for the same version. Requiring an
 up-to-date branch makes that comparison run again after another release merges. Apply these
 rules to administrators and bypass roles as well if they must not bypass release ordering.

@@ -24,7 +24,7 @@ jobs:
         run: |
           set -eu
           node scripts/check-tap.mjs check
-          node --test scripts/check-tap.test.mjs
+          node --test scripts/*.test.mjs
       - name: Ruby syntax
         run: |
           set -eu

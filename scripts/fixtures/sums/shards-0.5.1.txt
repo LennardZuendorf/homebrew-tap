@@ -1,0 +1,7 @@
+814c827fc6bd0152ec89f215b587558e6e807de38e22b4894067bd7fd829d69a  Shards-0.5.1-aarch64-apple-darwin.dmg
+9b418d6af591616d0d7eecf9217d039b05a33c1d0f90a3f2656f6707987a32fe  Shards-0.5.1-x86_64-apple-darwin.dmg
+89d4e0fe21e52158d1e24206b06217cf45f662621c73783ac13d6cdcf0e09b45  release-manifest.json
+1d5d00bb8c003733877dd2074948a9eb67b0b3a272f876fbfe9ffa9883d619b6  shards-cli-0.5.1-aarch64-apple-darwin.tar.gz
+9cdf5bcac9c02973ea04fdf02974e08c91f9e1450483f0411bac53f8e57112a0  shards-cli-0.5.1-aarch64-unknown-linux-gnu.tar.gz
+1ff2758bdf4eb410b2a351ec49bb44dd783d4b14c262fc942c80536572c14531  shards-cli-0.5.1-x86_64-apple-darwin.tar.gz
+386621d29becebcdc7a4ab2678538d3ffeac2243cf88fc232378c7272f57d07c  shards-cli-0.5.1-x86_64-unknown-linux-gnu.tar.gz
