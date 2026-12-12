@@ -1,0 +1,167 @@
+name: Publish releases
+
+# Products send repository_dispatch (event_type: release) after publishing a release; they never
+# write to the tap. This workflow reconciles every project in packages.json against its latest
+# release. The payload is only a log label. Only the pr and close jobs see HOMEBREW_TAP_TOKEN,
+# and neither runs product code.
+
+on:
+  repository_dispatch:
+    types: [release]
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      close: ${{ steps.plan.outputs.close }}
+      failed: ${{ steps.plan.outputs.failed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABEL: ${{ github.event.client_payload.project || github.event_name }}
+        run: |
+          set -eu
+          echo "reconciling all projects (trigger: $LABEL)"
+          node scripts/publish.mjs plan
+
+  render:
+    name: render ${{ matrix.repo }}
+    needs: plan
+    if: needs.plan.outputs.matrix != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      PROJECT: ${{ matrix.project }}
+      VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.project }}
+          ref: v${{ matrix.version }}
+          path: src
+          persist-credentials: false
+      - name: Download release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          mkdir -p "$PWD/rel"
+          gh api "repos/$PROJECT/releases/tags/v$VERSION" --jq '.assets[] | [.name, .browser_download_url] | @tsv' |
+            while IFS="$(printf '\t')" read -r name url; do
+              curl -fsSL --retry 3 -o "$PWD/rel/$name" "$url"
+            done
+          ls -l "$PWD/rel"
+      - name: Render
+        run: |
+          set -eu
+          if [ ! -x src/packaging/homebrew/render ]; then
+            echo "::error::$PROJECT v$VERSION has no packaging/homebrew/render"
+            exit 1
+          fi
+          mkdir -p "$PWD/out"
+          src/packaging/homebrew/render "$PWD/rel" "$PWD/out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rendered-${{ matrix.repo }}
+          path: out/
+          if-no-files-found: error
+
+  pr:
+    name: pr ${{ matrix.repo }}
+    needs: [plan, render]
+    if: always() && needs.plan.outputs.matrix != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      PROJECT: ${{ matrix.project }}
+      VERSION: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          fetch-depth: 0
+      - id: rendered
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: rendered-${{ matrix.repo }}
+          path: ${{ runner.temp }}/out
+      - name: Skip when the render leg failed
+        if: steps.rendered.outcome != 'success'
+        run: echo "::notice::no rendered artifact for $PROJECT v$VERSION; its render leg already reported the failure"
+      - name: Fetch SHA256SUMS
+        if: steps.rendered.outcome == 'success'
+        run: |
+          set -eu
+          url=$(gh api "repos/$PROJECT/releases/tags/v$VERSION" --jq '.assets[] | select(.name == "SHA256SUMS") | .browser_download_url')
+          test -n "$url"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/SHA256SUMS" "$url"
+      - name: Validate
+        if: steps.rendered.outcome == 'success'
+        run: node scripts/publish.mjs validate "$PROJECT" "$VERSION" "$RUNNER_TEMP/out" "$RUNNER_TEMP/SHA256SUMS"
+      - name: Open auto-merge PR
+        if: steps.rendered.outcome == 'success'
+        run: node scripts/publish.mjs pr "$PROJECT" "$VERSION" "$RUNNER_TEMP/out"
+
+  close:
+    needs: plan
+    if: needs.plan.outputs.close != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      CLOSE: ${{ needs.plan.outputs.close }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Close superseded PRs
+        run: |
+          set -eu
+          printf '%s' "$CLOSE" | jq -r '.[]' |
+            while read -r project; do
+              node scripts/publish.mjs close "$project"
+            done
+
+  result:
+    needs: [plan, render, pr, close]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      RESULTS: ${{ join(needs.*.result, ' ') }}
+      FAILED: ${{ needs.plan.outputs.failed }}
+    steps:
+      - name: Fail on a broken project
+        run: |
+          set -eu
+          echo "needs results: $RESULTS; plan failed: $FAILED"
+          case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1 ;; esac
+          [ "$FAILED" != "true" ]

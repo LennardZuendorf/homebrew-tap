@@ -1,0 +1,98 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { branchFor, exitCodeFor, planAll, upToDate } from './publish.mjs';
+
+const pkgs = [
+  { token: 'shards-cli', type: 'formula', project: 'LennardZuendorf/shards' },
+  { token: 'shards', type: 'cask', project: 'LennardZuendorf/shards' },
+  { token: 'vibe-kit', type: 'formula', project: 'LennardZuendorf/vibe' },
+];
+const rel = tag => ({ tag_name: tag });
+const plan = (latest, current, extra) => planAll({ packages: pkgs, latest: new Map(latest), current: new Map(current), ...extra });
+const cur = [['shards-cli', '0.5.0'], ['shards', '0.5.0'], ['vibe-kit', '0.5.0']];
+const byProject = results => Object.fromEntries(results.map(result => [result.project.split('/')[1], result]));
+
+test('planAll renders newer, closes equal and ignores older releases', () => {
+  const result = byProject(plan([['LennardZuendorf/vibe', rel('v0.6.1')], ['LennardZuendorf/shards', rel('v0.5.0')]], cur));
+  assert.deepEqual(result.vibe, { project: 'LennardZuendorf/vibe', action: 'render', version: '0.6.1' });
+  assert.deepEqual(result.shards, { project: 'LennardZuendorf/shards', action: 'close', version: '0.5.0' });
+  const older = byProject(plan([['LennardZuendorf/vibe', rel('v0.4.0')], ['LennardZuendorf/shards', rel('v0.5.0')]], cur));
+  assert.equal(older.vibe.action, 'none');
+  assert.equal(older.vibe.reason, 'tap is newer');
+});
+
+test('planAll compares versions numerically', () => {
+  const result = byProject(plan([['LennardZuendorf/vibe', rel('v0.10.0')], ['LennardZuendorf/shards', rel('v0.5.0')]], cur));
+  assert.equal(result.vibe.action, 'render');
+});
+
+test('planAll errors when packages of one project disagree', () => {
+  const result = byProject(plan([['LennardZuendorf/vibe', rel('v0.5.0')], ['LennardZuendorf/shards', rel('v0.5.1')]],
+    [['shards-cli', '0.5.1'], ['shards', '0.5.0'], ['vibe-kit', '0.5.0']]));
+  assert.equal(result.shards.action, 'error');
+  assert.match(result.shards.reason, /disagree/);
+});
+
+test('planAll errors on a missing release, a prerelease tag and a missing current version', () => {
+  const result = byProject(plan([['LennardZuendorf/vibe', null], ['LennardZuendorf/shards', rel('v1.0.0-rc.1')]], cur));
+  assert.equal(result.vibe.action, 'error');
+  assert.equal(result.shards.action, 'error');
+  const missing = byProject(plan([['LennardZuendorf/vibe', rel('v0.6.0')], ['LennardZuendorf/shards', rel('v0.5.0')]], [['shards-cli', '0.5.0'], ['shards', '0.5.0']]));
+  assert.equal(missing.vibe.action, 'error');
+});
+
+test('planAll ignores the dispatch label', () => {
+  const latest = [['LennardZuendorf/vibe', rel('v0.6.1')], ['LennardZuendorf/shards', rel('v0.5.0')]];
+  assert.deepEqual(plan(latest, cur), plan(latest, cur, { label: 'LennardZuendorf/shards' }));
+});
+
+test('exitCodeFor fails only when a project errored', () => {
+  assert.equal(exitCodeFor([{ action: 'render' }, { action: 'none' }, { action: 'close' }]), 0);
+  assert.equal(exitCodeFor([{ action: 'render' }, { action: 'error' }]), 1);
+  assert.equal(exitCodeFor([]), 0);
+});
+
+test('branchFor names the branch after the repository', () => {
+  assert.equal(branchFor('LennardZuendorf/shards'), 'publish/shards');
+});
+
+const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, encoding: 'utf8' }).trim();
+function repo() {
+  const dir = mkdtempSync(join(tmpdir(), 'publish-'));
+  git(dir, 'init', '-q', '-b', 'main');
+  writeFileSync(join(dir, 'a.txt'), 'a\n');
+  git(dir, 'add', '-A');
+  git(dir, 'commit', '-q', '-m', 'one');
+  return dir;
+}
+function candidate(dir, name, text) {
+  git(dir, 'checkout', '-q', '-B', name, 'main');
+  mkdirSync(join(dir, 'Formula'), { recursive: true });
+  writeFileSync(join(dir, 'Formula/x.rb'), text);
+  git(dir, 'add', '-A');
+  return git(dir, 'write-tree');
+}
+
+test('upToDate needs the same tree and the current main as parent', () => {
+  const dir = repo();
+  const tree = candidate(dir, 'publish/x', 'v1\n');
+  git(dir, 'commit', '-q', '-m', 'release');
+  git(dir, 'checkout', '-q', 'main');
+  assert.equal(upToDate('publish/x', 'main', tree, dir), true);
+  assert.equal(upToDate('publish/missing', 'main', tree, dir), false);
+  const other = candidate(dir, 'scratch', 'v2\n');
+  assert.equal(upToDate('publish/x', 'main', other, dir), false);
+});
+
+test('upToDate rejects an identical tree on a stale parent', () => {
+  const dir = repo();
+  const tree = candidate(dir, 'publish/x', 'v1\n');
+  git(dir, 'commit', '-q', '-m', 'release');
+  git(dir, 'checkout', '-q', 'main');
+  git(dir, 'commit', '-q', '--allow-empty', '-m', 'main moved');
+  assert.equal(upToDate('publish/x', 'main', tree, dir), false);
+});
