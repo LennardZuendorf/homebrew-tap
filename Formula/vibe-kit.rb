@@ -5,25 +5,25 @@ class VibeKit < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/LennardZuendorf/vibe/releases/download/v0.5.0/vibe-0.5.0-aarch64-apple-darwin.tar.gz"
-      sha256 "3b6ee4190abd5a575812ac8924941c6ac79be0afaf4565be5869bb49b536e5eb"
+      url "https://github.com/LennardZuendorf/vibe/releases/download/v0.6.1/vibe-0.6.1-aarch64-apple-darwin.tar.gz"
+      sha256 "649ad2bc7cd821c5dd31adfda62a2f01f432c311825b42b51dc5430cd5a7fa93"
     end
 
     on_intel do
-      url "https://github.com/LennardZuendorf/vibe/releases/download/v0.5.0/vibe-0.5.0-x86_64-apple-darwin.tar.gz"
-      sha256 "9fa6bfece804f0e71d6b8bf282235a595bb404637ffb9fc1be72a616dc5e4acb"
+      url "https://github.com/LennardZuendorf/vibe/releases/download/v0.6.1/vibe-0.6.1-x86_64-apple-darwin.tar.gz"
+      sha256 "de452bf40925f2c869fb18747af929b96fb172b691f3465473b0e15687996c6d"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/LennardZuendorf/vibe/releases/download/v0.5.0/vibe-0.5.0-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "f7851f65fa02d7d64496783154d57b70e543c0f8a3f856e0b382d14db123ad70"
+      url "https://github.com/LennardZuendorf/vibe/releases/download/v0.6.1/vibe-0.6.1-aarch64-unknown-linux-musl.tar.gz"
+      sha256 "3d541ace0f5c1e900f776123a0c3dffb9ecd2eb94833623337b86b21e1d3ab2b"
     end
 
     on_intel do
-      url "https://github.com/LennardZuendorf/vibe/releases/download/v0.5.0/vibe-0.5.0-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "b19baf8e9c92db96b4ac0653ba80d19538ec11e93ba8fb650ee0716002a35cc3"
+      url "https://github.com/LennardZuendorf/vibe/releases/download/v0.6.1/vibe-0.6.1-x86_64-unknown-linux-musl.tar.gz"
+      sha256 "a57586ffff155b37fc444868acb2f7b8ddc4f53b9c62c888fbcd37f999380bdf"
     end
   end
 
@@ -51,7 +51,9 @@ class VibeKit < Formula
   end
 
   test do
-    assert_match(/^vibe #{Regexp.escape(version.to_s)}$/, shell_output("#{bin}/vibe --version").strip)
+    # `--version` may carry a build revision suffix ("vibe 0.6.0 (revision abc)"); the version
+    # is what this asserts, so match it as a prefix rather than the whole line.
+    assert_match(/^vibe #{Regexp.escape(version.to_s)}( \(revision [^)]+\))?$/, shell_output("#{bin}/vibe --version").strip)
 
     %w[vibe-spec vibe-flow vibekit].each do |name|
       link = bin/name
