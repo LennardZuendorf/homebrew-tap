@@ -37,7 +37,7 @@ export function planAll({ packages, latest, current }) {
     const order = compare(match[1], versions[0].version);
     if (order > 0) return { project, action: 'render', version: match[1] };
     if (order === 0) return { project, action: 'close', version: match[1] };
-    return { project, action: 'none', version: match[1], reason: 'tap is newer' };
+    return { project, action: 'close', version: match[1], reason: 'tap is newer' };
   });
 }
 

@@ -16,12 +16,12 @@ const plan = (latest, current, extra) => planAll({ packages: pkgs, latest: new M
 const cur = [['shards-cli', '0.5.0'], ['shards', '0.5.0'], ['vibe-kit', '0.5.0']];
 const byProject = results => Object.fromEntries(results.map(result => [result.project.split('/')[1], result]));
 
-test('planAll renders newer, closes equal and ignores older releases', () => {
+test('planAll renders newer, and closes equal or older releases', () => {
   const result = byProject(plan([['LennardZuendorf/vibe', rel('v0.6.1')], ['LennardZuendorf/shards', rel('v0.5.0')]], cur));
   assert.deepEqual(result.vibe, { project: 'LennardZuendorf/vibe', action: 'render', version: '0.6.1' });
   assert.deepEqual(result.shards, { project: 'LennardZuendorf/shards', action: 'close', version: '0.5.0' });
   const older = byProject(plan([['LennardZuendorf/vibe', rel('v0.4.0')], ['LennardZuendorf/shards', rel('v0.5.0')]], cur));
-  assert.equal(older.vibe.action, 'none');
+  assert.equal(older.vibe.action, 'close');
   assert.equal(older.vibe.reason, 'tap is newer');
 });
 
