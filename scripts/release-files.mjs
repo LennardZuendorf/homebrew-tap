@@ -34,7 +34,9 @@ export function urlShaPairs(type, text) {
   if (type === 'cask') {
     const { arch, sha, url, version } = caskParts(text);
     if (Object.keys(arch).sort().join() !== Object.keys(sha).sort().join()) fail('invalid cask: sha256 keys differ from arch keys');
-    return Object.keys(arch).map(key => ({ url: url.replaceAll('#{version}', version).replaceAll('#{arch}', arch[key]), sha256: sha[key] }));
+    const pairs = Object.keys(arch).map(key => ({ url: url.replaceAll('#{version}', version).replaceAll('#{arch}', arch[key]), sha256: sha[key] }));
+    if (new Set(pairs.map(pair => pair.url)).size !== pairs.length) fail('invalid cask: url must contain #{arch}, one distinct url per arch key');
+    return pairs;
   }
   const pairs = [...text.matchAll(/^\s*url "([^"\n]+)"\s*\n\s*sha256 "([0-9a-f]{64})"\s*$/gm)].map(([, url, sha256]) => ({ url, sha256 }));
   const stanzas = [...text.matchAll(/^\s*(?:url|sha256)\s+/gm)].length;
@@ -57,6 +59,8 @@ export function fileVersion(type, text) {
 
 export function validateRendered({ project, version, files, sums, packages }) {
   const owned = new Map(packages.filter(pkg => pkg.project === project).map(pkg => [packageFile(pkg), pkg]));
+  if (!owned.size) fail(`no packages registered to ${project}`);
+  if (!files.length) fail('no files to validate');
   const seen = new Set();
   for (const { path, text } of files) {
     const pkg = owned.get(path) ?? fail(`${path}: not registered to ${project}`);

@@ -51,3 +51,12 @@ test('a cask whose sha256 keys differ from its arch keys is rejected', () => {
   assert.throws(() => urlShaPairs('cask', cask.replace('intel: "9b41', 'arm64: "9b41')), /arch keys/);
   assert.throws(() => urlShaPairs('cask', cask.replace('sha256 arm:   "', 'sha256 arm64: "')), /arch keys/);
 });
+
+test('validateRendered fails closed on an unregistered project or no files', () => {
+  assert.throws(() => validateRendered({ ...shards, project: 'Nope/x', files: [] }), /no packages registered to Nope\/x/);
+  assert.throws(() => validateRendered({ ...shards, files: [] }), /no files/);
+});
+
+test('a cask url without #{arch} is rejected', () => {
+  assert.throws(() => urlShaPairs('cask', cask.replace('-#{arch}.dmg', '.dmg')), /arch/);
+});
