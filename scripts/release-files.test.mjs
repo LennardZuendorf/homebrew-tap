@@ -7,7 +7,12 @@ const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'
 const sums = name => parseSums(readFileSync(new URL(`./fixtures/sums/${name}.txt`, import.meta.url), 'utf8'));
 const packages = JSON.parse(read('packages.json')).packages;
 const rproxy = read('Formula/rproxy.rb'), cli = read('Formula/shards-cli.rb'), cask = read('Casks/shards.rb'), vibe = read('Formula/vibe-kit.rb');
-const shards = { project: 'LennardZuendorf/shards', version: '0.5.1', sums: sums('shards-0.5.1'), packages };
+// Versions come from the committed files, never from a literal: a version bump must not be able to
+// break this suite, and a missing fixture for a new version should say so by name (ENOENT on the path).
+const vibeVersion = fileVersion('formula', vibe), caskVersion = fileVersion('cask', cask);
+const bumpPatch = version => { const [major, minor, patch] = version.split('.').map(Number); return `${major}.${minor}.${patch + 1}`; };
+const driftDigest = text => { const digest = text.match(/[0-9a-f]{64}/)[0]; return text.replace(digest, (digest[0] === 'a' ? 'b' : 'a') + digest.slice(1)); };
+const shards = { project: 'LennardZuendorf/shards', version: caskVersion, sums: sums(`shards-${caskVersion}`), packages };
 const shardsFiles = [{ path: 'Formula/shards-cli.rb', text: cli }, { path: 'Casks/shards.rb', text: cask }];
 
 test('parseSums reads sha256sum lines and rejects malformed ones', () => {
@@ -19,12 +24,12 @@ test('parseSums reads sha256sum lines and rejects malformed ones', () => {
 test('validateRendered accepts the committed files at their own versions', () => {
   validateRendered({ project: 'LennardZuendorf/proxy', version: '0.1.0', files: [{ path: 'Formula/rproxy.rb', text: rproxy }], sums: sums('proxy-0.1.0'), packages });
   validateRendered({ ...shards, files: shardsFiles });
-  validateRendered({ project: 'LennardZuendorf/vibe', version: '0.5.0', files: [{ path: 'Formula/vibe-kit.rb', text: vibe }], sums: sums('vibe-0.5.0'), packages });
+  validateRendered({ project: 'LennardZuendorf/vibe', version: vibeVersion, files: [{ path: 'Formula/vibe-kit.rb', text: vibe }], sums: sums(`vibe-${vibeVersion}`), packages });
 });
 
 test('validateRendered rejects drift, foreign urls, missing files and a wrong version', () => {
   const proxy = { project: 'LennardZuendorf/proxy', version: '0.1.0', sums: sums('proxy-0.1.0'), packages };
-  const changed = rproxy.replace('a663cc45', 'b663cc45');
+  const changed = driftDigest(rproxy);
   assert.throws(() => validateRendered({ ...proxy, files: [{ path: 'Formula/rproxy.rb', text: changed }] }), /sha256 mismatch/);
   const foreign = rproxy.replaceAll('LennardZuendorf/proxy', 'LennardZuendorf/vibe');
   assert.throws(() => validateRendered({ ...proxy, files: [{ path: 'Formula/rproxy.rb', text: foreign }] }), /foreign url/);
@@ -34,16 +39,16 @@ test('validateRendered rejects drift, foreign urls, missing files and a wrong ve
 });
 
 test('fileVersion reads formulae and casks and rejects disagreeing urls', () => {
-  assert.equal(fileVersion('formula', vibe), '0.5.0');
-  assert.equal(fileVersion('cask', cask), '0.5.1');
-  assert.throws(() => fileVersion('formula', vibe.replace('v0.5.0/vibe-0.5.0-aarch64-apple', 'v0.5.1/vibe-0.5.1-aarch64-apple')), /disagree/);
+  assert.equal(fileVersion('formula', vibe), vibeVersion);
+  assert.equal(fileVersion('cask', cask), caskVersion);
+  assert.throws(() => fileVersion('formula', vibe.replace(`download/v${vibeVersion}/`, `download/v${bumpPatch(vibeVersion)}/`)), /disagree/);
   assert.throws(() => fileVersion('formula', 'class X < Formula\nend\n'), /invalid/);
 });
 
 test('urlShaPairs expands the committed cask layout', () => {
-  const s = sums('shards-0.5.1');
-  const base = 'https://github.com/LennardZuendorf/shards/releases/download/v0.5.1/';
-  assert.deepEqual(urlShaPairs('cask', cask), ['aarch64-apple-darwin', 'x86_64-apple-darwin'].map(t => ({ url: `${base}Shards-0.5.1-${t}.dmg`, sha256: s.get(`Shards-0.5.1-${t}.dmg`) })));
+  const s = sums(`shards-${caskVersion}`);
+  const base = `https://github.com/LennardZuendorf/shards/releases/download/v${caskVersion}/`;
+  assert.deepEqual(urlShaPairs('cask', cask), ['aarch64-apple-darwin', 'x86_64-apple-darwin'].map(t => ({ url: `${base}Shards-${caskVersion}-${t}.dmg`, sha256: s.get(`Shards-${caskVersion}-${t}.dmg`) })));
   assert.equal(urlShaPairs('formula', vibe).length, 4);
 });
 
