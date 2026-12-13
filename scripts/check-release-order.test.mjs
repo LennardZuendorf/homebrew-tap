@@ -22,18 +22,27 @@ test('rejects removal, changed digest and malformed formula', () => {
   assert.throws(() => checkRelease(rproxy, formula('1.2.3'), formula('1.2.3', 'b')), /drift/);
   assert.throws(() => checkRelease(rproxy, formula('1.2.3'), 'invalid'), /invalid/);
 });
+const versionOfFormula = text => text.match(/releases\/download\/v(\d+\.\d+\.\d+)\//)[1];
+const versionOfCask = text => text.match(/^\s+version "(\d+\.\d+\.\d+)"/m)[1];
+const bumpPatch = version => { const [major, minor, patch] = version.split('.').map(Number); return `${major}.${minor}.${patch + 1}`; };
+const driftDigest = text => { const digest = text.match(/[0-9a-f]{64}/)[0]; return text.replace(digest, (digest[0] === 'a' ? 'b' : 'a') + digest.slice(1)); };
+
 test('guards vibe-kit against removal, downgrade and drift', () => {
   const now = read('Formula/vibe-kit.rb');
-  const newer = now.replaceAll('0.5.0', '0.6.0');
+  const newer = now.replaceAll(versionOfFormula(now), bumpPatch(versionOfFormula(now)));
+  assert.notEqual(newer, now, 'the fixture must actually move to a newer version');
   assert.doesNotThrow(() => checkRelease(vibe, now, newer));
   assert.throws(() => checkRelease(vibe, now, null), /removed/);
   assert.throws(() => checkRelease(vibe, newer, now), /older/);
-  assert.throws(() => checkRelease(vibe, now, now.replace('3b6ee419', '4b6ee419')), /drift/);
+  assert.throws(() => checkRelease(vibe, now, driftDigest(now)), /drift/);
 });
 test('guards the shards cask against removal, downgrade and drift', () => {
   const now = read('Casks/shards.rb');
-  assert.doesNotThrow(() => checkRelease(shards, now, now.replace('"0.5.1"', '"0.5.2"')));
+  const version = versionOfCask(now);
+  const newer = now.replace(`"${version}"`, `"${bumpPatch(version)}"`);
+  assert.notEqual(newer, now, 'the fixture must actually move to a newer version');
+  assert.doesNotThrow(() => checkRelease(shards, now, newer));
   assert.throws(() => checkRelease(shards, now, null), /removed/);
-  assert.throws(() => checkRelease(shards, now.replace('"0.5.1"', '"0.5.2"'), now), /older/);
-  assert.throws(() => checkRelease(shards, now, now.replace('814c827f', '914c827f')), /drift/);
+  assert.throws(() => checkRelease(shards, newer, now), /older/);
+  assert.throws(() => checkRelease(shards, now, driftDigest(now)), /drift/);
 });
