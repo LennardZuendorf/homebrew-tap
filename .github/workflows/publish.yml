@@ -2,8 +2,8 @@ name: Publish releases
 
 # Products send repository_dispatch (event_type: release) after publishing a release; they never
 # write to the tap. This workflow reconciles every project in packages.json against its latest
-# release. The payload is only a log label. Only the pr and close jobs see HOMEBREW_TAP_TOKEN,
-# and neither runs product code.
+# release. The payload is only a log label. The pr and close jobs act on this repository only, so
+# they use its own token; HOMEBREW_TAP_TOKEN is an optional override. Neither runs product code.
 
 on:
   repository_dispatch:
@@ -94,18 +94,21 @@ jobs:
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.matrix != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
     strategy:
       fail-fast: false
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
-      GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN || github.token }}
       PROJECT: ${{ matrix.project }}
       VERSION: ${{ matrix.version }}
     steps:
       - uses: actions/checkout@v4
         with:
-          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN || github.token }}
           fetch-depth: 0
       - id: rendered
         uses: actions/download-artifact@v4
@@ -135,8 +138,12 @@ jobs:
     if: ${{ needs.plan.result == 'success' && needs.plan.outputs.close != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
     env:
-      GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+      GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN || github.token }}
       CLOSE: ${{ needs.plan.outputs.close }}
     steps:
       - uses: actions/checkout@v4
