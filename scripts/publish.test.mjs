@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { branchFor, exitCodeFor, isLegacyHead, planAll, upToDate } from './publish.mjs';
+import { branchFor, exitCodeFor, fixturePathFor, isLegacyHead, planAll, upToDate } from './publish.mjs';
 
 const pkgs = [
   { token: 'shards-cli', type: 'formula', project: 'LennardZuendorf/shards' },
@@ -104,4 +104,11 @@ test('upToDate rejects an identical tree on a stale parent', () => {
   git(dir, 'checkout', '-q', 'main');
   git(dir, 'commit', '-q', '--allow-empty', '-m', 'main moved');
   assert.equal(upToDate('publish/x', 'main', tree, dir), false);
+});
+test('the sums fixture path is derived from the project, not the token', () => {
+  // The tap's suite looks fixtures up by project name (vibe-0.6.2.txt), while packages.json keys
+  // them by token (vibe-kit). Deriving it here keeps the reconciler and the suite in agreement.
+  assert.equal(fixturePathFor('LennardZuendorf/vibe', '0.6.2'), 'scripts/fixtures/sums/vibe-0.6.2.txt');
+  assert.equal(fixturePathFor('LennardZuendorf/proxy', '0.2.0'), 'scripts/fixtures/sums/proxy-0.2.0.txt');
+  assert.equal(fixturePathFor('LennardZuendorf/shards', '0.5.2'), 'scripts/fixtures/sums/shards-0.5.2.txt');
 });

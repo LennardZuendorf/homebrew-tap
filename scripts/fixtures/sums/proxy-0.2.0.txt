@@ -1,0 +1,4 @@
+acab8a4cdf4891ce0028b8e61257ba92ed971fbfabccbeb18c51d7c12d741055  rproxy-0.2.0-aarch64-apple-darwin.tar.gz
+9932959ebd8dc87d25056ebd623a51548a8a1c4843b8837d8b73e284095b8d92  rproxy-0.2.0-x86_64-apple-darwin.tar.gz
+d1ba6ab3f6fe1871ecf20b14a41e0ec2ddf80b8cc1ee60528089508d6102c4f5  rproxy-0.2.0-x86_64-unknown-linux-gnu.tar.gz
+14480a2c4b20e4d4ac4a35888f1deb57b00d63838626d97cff308809212b2a05  rproxy-0.2.0-aarch64-unknown-linux-gnu.tar.gz

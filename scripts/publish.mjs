@@ -20,6 +20,11 @@ const parts = version => version.split('.').map(Number);
 const compare = (a, b) => { const [x, y] = [parts(a), parts(b)]; const i = x.findIndex((n, k) => n !== y[k]); return i < 0 ? 0 : x[i] - y[i]; };
 
 export const branchFor = project => `publish/${repoName(project)}`;
+// The tap's suite pins every committed formula to the release sums it was rendered from, keyed by
+// project and version (scripts/fixtures/sums/<project>-<version>.txt). The reconciler writes that
+// fixture in the same commit as the formula, so a release never depends on someone remembering to
+// add one by hand — and a later hand-edit of a formula still trips the drift guard.
+export const fixturePathFor = (project, version) => `scripts/fixtures/sums/${repoName(project)}-${version}.txt`;
 export const exitCodeFor = results => (results.some(result => result.action === 'error') ? 1 : 0);
 
 // `label` (the dispatch payload) is deliberately unused: every project is reconciled every run.
@@ -85,7 +90,7 @@ function openPulls() {
   return pages.filter(pull => pull.head.repo?.full_name === tapRepo());
 }
 
-function pr(project, version, dir) {
+function pr(project, version, dir, sumsPath) {
   const repo = repoName(project), branch = branchFor(project), tap = tapRepo();
   git(['fetch', '-q', 'origin', 'main']);
   const remote = (() => { try { git(['fetch', '-q', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`]); return true; } catch { return false; } })();
@@ -93,6 +98,11 @@ function pr(project, version, dir) {
   for (const { rel, path } of listFiles(dir)) {
     mkdirSync(dirname(join(ROOT, rel)), { recursive: true });
     copyFileSync(path, join(ROOT, rel));
+  }
+  if (sumsPath) {
+    const rel = fixturePathFor(project, version);
+    mkdirSync(dirname(join(ROOT, rel)), { recursive: true });
+    copyFileSync(sumsPath, join(ROOT, rel));
   }
   git(['add', '-A']);
   if (!git(['status', '--porcelain'])) return console.log(`${repo} ${version}: tap already matches the rendered files`);
@@ -146,9 +156,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   try {
     if (command === 'plan') plan();
     else if (command === 'validate' && args.length === 4) validate(...args);
-    else if (command === 'pr' && args.length === 3) pr(...args);
+    else if (command === 'pr' && (args.length === 3 || args.length === 4)) pr(...args);
     else if (command === 'close' && args.length === 1) close(...args);
-    else fail('usage: publish.mjs plan | validate <project> <version> <dir> <sums> | pr <project> <version> <dir> | close <project>');
+    else fail('usage: publish.mjs plan | validate <project> <version> <dir> <sums> | pr <project> <version> <dir> [sums] | close <project>');
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;
