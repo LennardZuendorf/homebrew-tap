@@ -34,7 +34,7 @@ test('validateRendered rejects drift, foreign urls, missing files and a wrong ve
   const foreign = rproxy.replaceAll('LennardZuendorf/proxy', 'LennardZuendorf/vibe');
   assert.throws(() => validateRendered({ ...proxy, files: [{ path: 'Formula/rproxy.rb', text: foreign }] }), /foreign url/);
   assert.throws(() => validateRendered({ ...shards, files: shardsFiles.slice(0, 1) }), /missing Casks\/shards.rb/);
-  assert.throws(() => validateRendered({ ...proxy, version: '0.1.1', files: [{ path: 'Formula/rproxy.rb', text: rproxy }] }), /version/);
+  assert.throws(() => validateRendered({ ...proxy, version: bumpPatch(proxyVersion), files: [{ path: 'Formula/rproxy.rb', text: rproxy }] }), /version/);
   assert.throws(() => validateRendered({ ...proxy, files: [{ path: 'Formula/vibe-kit.rb', text: vibe }] }), /not registered/);
 });
 
