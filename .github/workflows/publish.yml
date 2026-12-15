@@ -131,7 +131,7 @@ jobs:
         run: node scripts/publish.mjs validate "$PROJECT" "$VERSION" "$RUNNER_TEMP/out" "$RUNNER_TEMP/SHA256SUMS"
       - name: Open auto-merge PR
         if: steps.rendered.outcome == 'success'
-        run: node scripts/publish.mjs pr "$PROJECT" "$VERSION" "$RUNNER_TEMP/out"
+        run: node scripts/publish.mjs pr "$PROJECT" "$VERSION" "$RUNNER_TEMP/out" "$RUNNER_TEMP/SHA256SUMS"
 
   close:
     needs: plan
