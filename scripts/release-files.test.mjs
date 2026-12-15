@@ -9,7 +9,7 @@ const packages = JSON.parse(read('packages.json')).packages;
 const rproxy = read('Formula/rproxy.rb'), cli = read('Formula/shards-cli.rb'), cask = read('Casks/shards.rb'), vibe = read('Formula/vibe-kit.rb');
 // Versions come from the committed files, never from a literal: a version bump must not be able to
 // break this suite, and a missing fixture for a new version should say so by name (ENOENT on the path).
-const vibeVersion = fileVersion('formula', vibe), caskVersion = fileVersion('cask', cask);
+const rproxyVersion = fileVersion('formula', rproxy), vibeVersion = fileVersion('formula', vibe), caskVersion = fileVersion('cask', cask);
 const bumpPatch = version => { const [major, minor, patch] = version.split('.').map(Number); return `${major}.${minor}.${patch + 1}`; };
 const driftDigest = text => { const digest = text.match(/[0-9a-f]{64}/)[0]; return text.replace(digest, (digest[0] === 'a' ? 'b' : 'a') + digest.slice(1)); };
 const shards = { project: 'LennardZuendorf/shards', version: caskVersion, sums: sums(`shards-${caskVersion}`), packages };
@@ -22,19 +22,19 @@ test('parseSums reads sha256sum lines and rejects malformed ones', () => {
 });
 
 test('validateRendered accepts the committed files at their own versions', () => {
-  validateRendered({ project: 'LennardZuendorf/proxy', version: '0.1.0', files: [{ path: 'Formula/rproxy.rb', text: rproxy }], sums: sums('proxy-0.1.0'), packages });
+  validateRendered({ project: 'LennardZuendorf/proxy', version: rproxyVersion, files: [{ path: 'Formula/rproxy.rb', text: rproxy }], sums: sums(`proxy-${rproxyVersion}`), packages });
   validateRendered({ ...shards, files: shardsFiles });
   validateRendered({ project: 'LennardZuendorf/vibe', version: vibeVersion, files: [{ path: 'Formula/vibe-kit.rb', text: vibe }], sums: sums(`vibe-${vibeVersion}`), packages });
 });
 
 test('validateRendered rejects drift, foreign urls, missing files and a wrong version', () => {
-  const proxy = { project: 'LennardZuendorf/proxy', version: '0.1.0', sums: sums('proxy-0.1.0'), packages };
+  const proxy = { project: 'LennardZuendorf/proxy', version: rproxyVersion, sums: sums(`proxy-${rproxyVersion}`), packages };
   const changed = driftDigest(rproxy);
   assert.throws(() => validateRendered({ ...proxy, files: [{ path: 'Formula/rproxy.rb', text: changed }] }), /sha256 mismatch/);
   const foreign = rproxy.replaceAll('LennardZuendorf/proxy', 'LennardZuendorf/vibe');
   assert.throws(() => validateRendered({ ...proxy, files: [{ path: 'Formula/rproxy.rb', text: foreign }] }), /foreign url/);
   assert.throws(() => validateRendered({ ...shards, files: shardsFiles.slice(0, 1) }), /missing Casks\/shards.rb/);
-  assert.throws(() => validateRendered({ ...proxy, version: '0.1.1', files: [{ path: 'Formula/rproxy.rb', text: rproxy }] }), /version/);
+  assert.throws(() => validateRendered({ ...proxy, version: bumpPatch(rproxyVersion), files: [{ path: 'Formula/rproxy.rb', text: rproxy }] }), /version/);
   assert.throws(() => validateRendered({ ...proxy, files: [{ path: 'Formula/vibe-kit.rb', text: vibe }] }), /not registered/);
 });
 
