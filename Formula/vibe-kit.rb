@@ -5,25 +5,25 @@ class VibeKit < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/LennardZuendorf/vibe/releases/download/v0.6.2/vibe-0.6.2-aarch64-apple-darwin.tar.gz"
-      sha256 "a49220e2175d34f6c9aea2cf76524ff1bd202043eb3267d773d5cfd7f43fcee4"
+      url "https://github.com/LennardZuendorf/vibe/releases/download/v0.6.3/vibe-0.6.3-aarch64-apple-darwin.tar.gz"
+      sha256 "30d595d3fc2c7e53f768cdb5eacc27bb6eb442c1faebcfdcd5930cb951542a56"
     end
 
     on_intel do
-      url "https://github.com/LennardZuendorf/vibe/releases/download/v0.6.2/vibe-0.6.2-x86_64-apple-darwin.tar.gz"
-      sha256 "af740b77fe1467d92ab3ced2ea404f84b6636128d8aae420265cdda59ae18fdf"
+      url "https://github.com/LennardZuendorf/vibe/releases/download/v0.6.3/vibe-0.6.3-x86_64-apple-darwin.tar.gz"
+      sha256 "1c18e9c63c3306e4ef6ff92130c5990699e5207f6eb80ed0d0c9148b765dd194"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/LennardZuendorf/vibe/releases/download/v0.6.2/vibe-0.6.2-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "0353c4e42968c55f61d8a04e1950947c6b443b0505792a18cbcab25f93110a82"
+      url "https://github.com/LennardZuendorf/vibe/releases/download/v0.6.3/vibe-0.6.3-aarch64-unknown-linux-musl.tar.gz"
+      sha256 "9829c80ce684442c8cd234010edaab29e73fa096c1e4596efd1355620ee1db26"
     end
 
     on_intel do
-      url "https://github.com/LennardZuendorf/vibe/releases/download/v0.6.2/vibe-0.6.2-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "37f346258b61ef6d6a438bfa5f3d1c8f1a54af789d21f29860ee3097792773c8"
+      url "https://github.com/LennardZuendorf/vibe/releases/download/v0.6.3/vibe-0.6.3-x86_64-unknown-linux-musl.tar.gz"
+      sha256 "5242b36908b11e975bbe90ce25ab98e00e6352fa1fa33e019b5e36bc7bbbe131"
     end
   end
 
