@@ -1,0 +1,4 @@
+30d595d3fc2c7e53f768cdb5eacc27bb6eb442c1faebcfdcd5930cb951542a56  vibe-0.6.3-aarch64-apple-darwin.tar.gz
+9829c80ce684442c8cd234010edaab29e73fa096c1e4596efd1355620ee1db26  vibe-0.6.3-aarch64-unknown-linux-musl.tar.gz
+1c18e9c63c3306e4ef6ff92130c5990699e5207f6eb80ed0d0c9148b765dd194  vibe-0.6.3-x86_64-apple-darwin.tar.gz
+5242b36908b11e975bbe90ce25ab98e00e6352fa1fa33e019b5e36bc7bbbe131  vibe-0.6.3-x86_64-unknown-linux-musl.tar.gz
