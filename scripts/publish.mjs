@@ -44,9 +44,13 @@ export function planAll({ packages, latest, current }) {
   return projects.map(project => {
     const error = reason => ({ project, action: 'error', reason });
     const release = latest.get(project);
+    const versions = packages.filter(pkg => pkg.project === project).map(pkg => ({ token: pkg.token, version: current.get(pkg.token) }));
+    // Registered before its first stable release: wait for one, then render the project's first files.
+    const pending = versions.every(entry => !entry.version);
+    if (pending && !release) return { project, action: 'skip', reason: 'pending first stable release' };
     const match = typeof release?.tag_name === 'string' ? release.tag_name.match(TAG) : null;
     if (!match) return error(release ? `latest release tag is not vMAJOR.MINOR.PATCH: ${release.tag_name}` : 'no latest release');
-    const versions = packages.filter(pkg => pkg.project === project).map(pkg => ({ token: pkg.token, version: current.get(pkg.token) }));
+    if (pending) return { project, action: 'render', version: match[1] };
     const missing = versions.find(entry => !entry.version);
     if (missing) return error(`no current version for ${missing.token}`);
     if (new Set(versions.map(entry => entry.version)).size !== 1) return error(`tap versions disagree: ${versions.map(entry => `${entry.token} ${entry.version}`).join(', ')}`);

@@ -42,8 +42,20 @@ test('planAll errors on a missing release, a prerelease tag and a missing curren
   const result = byProject(plan([['LennardZuendorf/vibe', null], ['LennardZuendorf/shards', rel('v1.0.0-rc.1')]], cur));
   assert.equal(result.vibe.action, 'error');
   assert.equal(result.shards.action, 'error');
-  const missing = byProject(plan([['LennardZuendorf/vibe', rel('v0.6.0')], ['LennardZuendorf/shards', rel('v0.5.0')]], [['shards-cli', '0.5.0'], ['shards', '0.5.0']]));
-  assert.equal(missing.vibe.action, 'error');
+  const missing = byProject(plan([['LennardZuendorf/vibe', rel('v0.6.0')], ['LennardZuendorf/shards', rel('v0.5.0')]], [['shards-cli', '0.5.0'], ['vibe-kit', '0.5.0']]));
+  assert.equal(missing.shards.action, 'error');
+  assert.match(missing.shards.reason, /no current version for shards$/);
+});
+
+test('a project with no files yet waits for its first stable release, then renders', () => {
+  const others = [['shards-cli', '0.5.0'], ['shards', '0.5.0']];
+  const waiting = byProject(plan([['LennardZuendorf/vibe', null], ['LennardZuendorf/shards', rel('v0.5.0')]], others));
+  assert.deepEqual(waiting.vibe, { project: 'LennardZuendorf/vibe', action: 'skip', reason: 'pending first stable release' });
+  assert.equal(exitCodeFor(Object.values(waiting)), 0);
+  const first = byProject(plan([['LennardZuendorf/vibe', rel('v0.2.0')], ['LennardZuendorf/shards', rel('v0.5.0')]], others));
+  assert.deepEqual(first.vibe, { project: 'LennardZuendorf/vibe', action: 'render', version: '0.2.0' });
+  const pre = byProject(plan([['LennardZuendorf/vibe', rel('v0.2.0-rc.1')], ['LennardZuendorf/shards', rel('v0.5.0')]], others));
+  assert.equal(pre.vibe.action, 'error');
 });
 
 test('planAll ignores the dispatch label', () => {

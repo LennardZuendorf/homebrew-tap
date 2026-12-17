@@ -9,6 +9,7 @@ package names the project that owns it.
 | `shards-cli` (formula) | `brew install LennardZuendorf/tap/shards-cli` | [LennardZuendorf/shards](https://github.com/LennardZuendorf/shards) |
 | `shards` (cask, desktop app) | `brew install --cask LennardZuendorf/tap/shards` | [LennardZuendorf/shards](https://github.com/LennardZuendorf/shards) |
 | `rproxy` (formula) | `brew install LennardZuendorf/tap/rproxy` | [LennardZuendorf/proxy](https://github.com/LennardZuendorf/proxy) |
+| `mesh` (formula) | `brew install LennardZuendorf/tap/mesh` | [LennardZuendorf/mesh](https://github.com/LennardZuendorf/mesh) |
 
 The authoritative list is [`packages.json`](packages.json).
 
@@ -28,6 +29,11 @@ Open Anyway.
 
 **rproxy** installs the single `rproxy` binary and nothing else apart from license notices
 in `pkgshare`. macOS 15 or later and Linux, x86_64 and arm64.
+
+**mesh** installs the native `meshed` CLI and nothing else. Running `meshed` without a mode syncs
+every configured repository (fetch, commit, merge, push); check a configuration first with
+`meshed --config PATH --check`. macOS and Linux, x86_64 and arm64. Registered before its first
+stable release: the reconciler adds `Formula/mesh.rb` when that release is published.
 
 Uninstall with `brew uninstall vibe-kit`, `brew uninstall shards-cli` or
 `brew uninstall --cask shards`. No uninstall removes a vault or configuration.
@@ -106,9 +112,11 @@ One contract for every product. A product that follows it can release without to
 
 1. The project ships the product side of the contract above: render script, release workflow,
    notify job, `HOMEBREW_TAP_TOKEN` secret.
-2. The project publishes its first stable release.
-3. One tap PR adds the project's packages to `packages.json` and the files its render script
-   produced from that release. `verify` proves them like any other release.
-4. From then on, every release arrives through `publish.yml`.
+2. The project's packages go into `packages.json`.
+3. One tap PR adds the project's packages to `packages.json`. This may land before the first
+   release: a project with no package files yet is pending. The layout check allows it, CI skips
+   it, and the reconciler skips it until a stable release exists.
+4. The first stable release notifies the tap; `publish.yml` renders the project's first files and
+   opens the PR, which `verify` proves like any other release. Later releases arrive the same way.
 
 The tap's own tests use frozen copies under `scripts/fixtures/`; they never follow a release.

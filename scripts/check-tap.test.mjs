@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { layoutProblems, matrix, parseRegistry } from './check-tap.mjs';
+import { layoutProblems, matrix, parseRegistry, pendingProjects } from './check-tap.mjs';
 
 const registry = {
   schema_version: 1,
@@ -67,9 +67,25 @@ test('a project file at the tap root is a stray entry', () => {
   assert.deepEqual(layoutProblems(root, parseRegistry(text(registry))), ['stray top-level entry: README.vibe.md']);
 });
 
-test('a registered package without its file is reported', () => {
+test('a registered package without its file is reported when its project has other files', () => {
   const root = tap();
-  assert.deepEqual(layoutProblems(root, parseRegistry(text({ ...registry, packages: [...registry.packages, { token: 'ghost', type: 'formula', project: 'LennardZuendorf/ghost', platforms: ['macos'] }] }))), ['registered package has no file: Formula/ghost.rb']);
+  assert.deepEqual(layoutProblems(root, parseRegistry(text({ ...registry, packages: [...registry.packages, { token: 'ghost', type: 'formula', project: 'LennardZuendorf/vibe', platforms: ['macos'] }] }))), ['registered package has no file: Formula/ghost.rb']);
+});
+
+test('a project with no files at all is pending, not missing, and CI skips it', () => {
+  const root = tap();
+  const withPending = parseRegistry(text({ ...registry, packages: [...registry.packages, { token: 'mesh', type: 'formula', project: 'LennardZuendorf/mesh', platforms: ['macos', 'linux'] }] }));
+  assert.deepEqual(layoutProblems(root, withPending), []);
+  const pending = pendingProjects(root, withPending);
+  assert.deepEqual([...pending], ['LennardZuendorf/mesh']);
+  assert.equal(matrix(withPending, pending).include.some(entry => entry.token === 'mesh'), false);
+  assert.equal(matrix(withPending).include.some(entry => entry.token === 'mesh'), true);
+});
+
+test('one missing file of a project that has others is still reported', () => {
+  const root = tap();
+  unlinkSync(join(root, 'Casks/shards.rb'));
+  assert.deepEqual(layoutProblems(root, parseRegistry(text(registry))), ['registered package has no file: Casks/shards.rb']);
 });
 
 test('a formula whose homepage names another project is refused', () => {

@@ -48,10 +48,20 @@ export function parseRegistry(text) {
 
 export function packageFile(pkg) { return `${TYPES[pkg.type]}/${pkg.token}.rb`; }
 
+// A project registered before its first stable release has no package files yet. It is pending:
+// the layout allows it, CI skips it, and the reconciler renders its files once the release exists.
+// Pending is all-or-nothing per project, so a single missing file is still a defect.
+export function pendingProjects(root, registry) {
+  const present = pkg => existsSync(join(root, packageFile(pkg)));
+  const projects = [...new Set(registry.packages.map(pkg => pkg.project))];
+  return new Set(projects.filter(project => registry.packages.filter(pkg => pkg.project === project).every(pkg => !present(pkg))));
+}
+
 export function layoutProblems(root, registry) {
   const problems = [];
   for (const entry of readdirSync(root)) if (!TAP_OWNED.includes(entry)) problems.push(`stray top-level entry: ${entry}`);
   const registered = new Map(registry.packages.map(pkg => [packageFile(pkg), pkg]));
+  const pending = pendingProjects(root, registry);
   for (const dir of Object.values(TYPES)) {
     const path = join(root, dir);
     for (const name of existsSync(path) ? readdirSync(path) : []) {
@@ -60,16 +70,16 @@ export function layoutProblems(root, registry) {
   }
   for (const [file, pkg] of registered) {
     const path = join(root, file);
-    if (!existsSync(path)) { problems.push(`registered package has no file: ${file}`); continue; }
+    if (!existsSync(path)) { if (!pending.has(pkg.project)) problems.push(`registered package has no file: ${file}`); continue; }
     const homepage = readFileSync(path, 'utf8').match(/^\s*homepage "https:\/\/github\.com\/([^"/]+\/[^"/]+)"/m)?.[1];
     if (!homepage || homepage.toLowerCase() !== pkg.project.toLowerCase()) problems.push(`${file}: homepage must name ${pkg.project}`);
   }
   return problems;
 }
 
-export function matrix(registry) {
+export function matrix(registry, pending = new Set()) {
   const include = [];
-  for (const pkg of registry.packages) for (const platform of pkg.platforms) for (const runner of PLATFORM_RUNNERS[platform]) {
+  for (const pkg of registry.packages.filter(entry => !pending.has(entry.project))) for (const platform of pkg.platforms) for (const runner of PLATFORM_RUNNERS[platform]) {
     include.push({ token: pkg.token, type: pkg.type, app: pkg.app ?? '', runner });
   }
   return { include };
@@ -82,11 +92,13 @@ function main(argv, root) {
     const problems = layoutProblems(root, registry);
     if (problems.length) { for (const problem of problems) console.error(`tap: ${problem}`); process.exitCode = 1; return; }
     checkAll(root, registry.packages);
-    console.log(`tap ok: ${registry.packages.length} packages in ${registry.tap}`);
+    const pending = pendingProjects(root, registry);
+    console.log(`tap ok: ${registry.packages.length} packages in ${registry.tap}${pending.size ? ` (pending first release: ${[...pending].join(', ')})` : ''}`);
   } else if (command === 'packages') {
-    for (const pkg of registry.packages) console.log(`${pkg.type} ${pkg.token}`);
+    const pending = pendingProjects(root, registry);
+    for (const pkg of registry.packages.filter(entry => !pending.has(entry.project))) console.log(`${pkg.type} ${pkg.token}`);
   } else if (command === 'matrix') {
-    console.log(JSON.stringify(matrix(registry)));
+    console.log(JSON.stringify(matrix(registry, pendingProjects(root, registry))));
   } else {
     console.error('usage: check-tap.mjs check|packages|matrix');
     process.exitCode = 2;
