@@ -8,9 +8,9 @@
 //   close <project>                               close the open PRs of a project that is already current
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, copyFileSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { fileVersion, packageFile, parseSums, validateRendered } from './release-files.mjs';
+import { fileVersion, packageFile, parseSums, urlShaPairs, validateRendered } from './release-files.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TAG = /^v((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/;
@@ -20,12 +20,23 @@ const parts = version => version.split('.').map(Number);
 const compare = (a, b) => { const [x, y] = [parts(a), parts(b)]; const i = x.findIndex((n, k) => n !== y[k]); return i < 0 ? 0 : x[i] - y[i]; };
 
 export const branchFor = project => `publish/${repoName(project)}`;
-// The tap's suite pins every committed formula to the release sums it was rendered from, keyed by
-// project and version (scripts/fixtures/sums/<project>-<version>.txt). The reconciler writes that
-// fixture in the same commit as the formula, so a release never depends on someone remembering to
-// add one by hand — and a later hand-edit of a formula still trips the drift guard.
-export const fixturePathFor = (project, version) => `scripts/fixtures/sums/${repoName(project)}-${version}.txt`;
 export const exitCodeFor = results => (results.some(result => result.action === 'error') ? 1 : 0);
+
+// A tap that already carries the latest version can still be broken: re-running a product's release
+// once re-uploaded rebuilt assets under the same tag, and every pinned sha256 stopped matching the
+// download. Versions alone cannot see that, so an up-to-date project is also checked against the
+// release's SHA256SUMS. The fix belongs to the product (assets are immutable once published); the
+// tap refuses to rewrite a same-version digest (check-release-order.mjs), so this only reports.
+export function assetDrift({ packages, project, texts, sums }) {
+  const problems = [];
+  for (const pkg of packages.filter(entry => entry.project === project)) {
+    for (const { url, sha256 } of urlShaPairs(pkg.type, texts.get(pkg.token))) {
+      const served = sums.get(basename(url));
+      if (served !== sha256) problems.push(`${pkg.token}: ${basename(url)} ${served ? 'is served with a different sha256' : 'is missing from SHA256SUMS'}`);
+    }
+  }
+  return problems;
+}
 
 // `label` (the dispatch payload) is deliberately unused: every project is reconciled every run.
 export function planAll({ packages, latest, current }) {
@@ -66,6 +77,11 @@ function latestRelease(project) {
   try { return JSON.parse(api([`repos/${project}/releases/latest`])); } catch { return null; }
 }
 
+function releaseSums(release) {
+  const asset = release.assets?.find(entry => entry.name === 'SHA256SUMS') ?? fail('release has no SHA256SUMS asset');
+  return run('curl', ['-fsSL', '--retry', '3', asset.browser_download_url]);
+}
+
 function listFiles(dir) {
   const files = [];
   const walk = current => {
@@ -90,7 +106,7 @@ function openPulls() {
   return pages.filter(pull => pull.head.repo?.full_name === tapRepo());
 }
 
-function pr(project, version, dir, sumsPath) {
+function pr(project, version, dir) {
   const repo = repoName(project), branch = branchFor(project), tap = tapRepo();
   git(['fetch', '-q', 'origin', 'main']);
   const remote = (() => { try { git(['fetch', '-q', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`]); return true; } catch { return false; } })();
@@ -98,11 +114,6 @@ function pr(project, version, dir, sumsPath) {
   for (const { rel, path } of listFiles(dir)) {
     mkdirSync(dirname(join(ROOT, rel)), { recursive: true });
     copyFileSync(path, join(ROOT, rel));
-  }
-  if (sumsPath) {
-    const rel = fixturePathFor(project, version);
-    mkdirSync(dirname(join(ROOT, rel)), { recursive: true });
-    copyFileSync(sumsPath, join(ROOT, rel));
   }
   git(['add', '-A']);
   if (!git(['status', '--porcelain'])) return console.log(`${repo} ${version}: tap already matches the rendered files`);
@@ -141,9 +152,16 @@ function close(project) {
 
 function plan() {
   const packages = registry();
-  const current = new Map(packages.map(pkg => { try { return [pkg.token, fileVersion(pkg.type, readFileSync(join(ROOT, packageFile(pkg)), 'utf8'))]; } catch { return [pkg.token, undefined]; } }));
+  const texts = new Map(packages.map(pkg => { try { return [pkg.token, readFileSync(join(ROOT, packageFile(pkg)), 'utf8')]; } catch { return [pkg.token, undefined]; } }));
+  const current = new Map(packages.map(pkg => { try { return [pkg.token, fileVersion(pkg.type, texts.get(pkg.token))]; } catch { return [pkg.token, undefined]; } }));
   const latest = new Map([...new Set(packages.map(pkg => pkg.project))].map(project => [project, latestRelease(project)]));
-  const results = planAll({ packages, latest, current });
+  const results = planAll({ packages, latest, current }).map(result => {
+    if (result.action !== 'close' || result.reason) return result;
+    try {
+      const problems = assetDrift({ packages, project: result.project, texts, sums: parseSums(releaseSums(latest.get(result.project))) });
+      return problems.length ? { ...result, action: 'error', reason: `v${result.version} assets changed after the tap pinned them (${problems.join('; ')}); assets must never be replaced once published — cut a new patch release` } : result;
+    } catch (error) { return { ...result, action: 'error', reason: `cannot check v${result.version} against its SHA256SUMS: ${error.message}` }; }
+  });
   for (const result of results) console.log(`${result.project}: ${result.action}${result.version ? ` ${result.version}` : ''}${result.reason ? ` (${result.reason})` : ''}`);
   const matrix = results.filter(result => result.action === 'render').map(({ project, version }) => ({ project, version, repo: repoName(project) }));
   const closing = results.filter(result => result.action === 'close').map(result => result.project);
@@ -156,9 +174,9 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   try {
     if (command === 'plan') plan();
     else if (command === 'validate' && args.length === 4) validate(...args);
-    else if (command === 'pr' && (args.length === 3 || args.length === 4)) pr(...args);
+    else if (command === 'pr' && args.length === 3) pr(...args);
     else if (command === 'close' && args.length === 1) close(...args);
-    else fail('usage: publish.mjs plan | validate <project> <version> <dir> <sums> | pr <project> <version> <dir> [sums] | close <project>');
+    else fail('usage: publish.mjs plan | validate <project> <version> <dir> <sums> | pr <project> <version> <dir> | close <project>');
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

@@ -97,7 +97,7 @@ test('the release check reads the base commit and rejects a removed package', ()
   git('config', 'user.email', 'test@example.com');
   git('config', 'user.name', 'Test');
   mkdirSync(join(root, 'Formula'));
-  const rproxy = readFileSync(new URL('../Formula/rproxy.rb', import.meta.url), 'utf8');
+  const rproxy = readFileSync(new URL('./fixtures/packages/rproxy.rb', import.meta.url), 'utf8');
   writeFileSync(join(root, 'Formula/rproxy.rb'), rproxy);
   git('add', '.');
   git('commit', '-qm', 'base');
@@ -122,7 +122,7 @@ test('outside a pull request the release check compares with the merge base of o
   git(root, 'config', 'user.email', 'test@example.com');
   git(root, 'config', 'user.name', 'Test');
   mkdirSync(join(root, 'Formula'));
-  writeFileSync(join(root, 'Formula/rproxy.rb'), readFileSync(new URL('../Formula/rproxy.rb', import.meta.url), 'utf8'));
+  writeFileSync(join(root, 'Formula/rproxy.rb'), readFileSync(new URL('./fixtures/packages/rproxy.rb', import.meta.url), 'utf8'));
   git(root, 'add', '.');
   git(root, 'commit', '-qm', 'base');
   git(root, 'remote', 'add', 'origin', origin);
