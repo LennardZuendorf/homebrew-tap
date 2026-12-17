@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { layoutProblems, matrix, parseRegistry } from './check-tap.mjs';
+import { layoutProblems, matrix, parseRegistry, pendingProjects } from './check-tap.mjs';
 
 const registry = {
   schema_version: 1,
@@ -67,9 +67,25 @@ test('a project file at the tap root is a stray entry', () => {
   assert.deepEqual(layoutProblems(root, parseRegistry(text(registry))), ['stray top-level entry: README.vibe.md']);
 });
 
-test('a registered package without its file is reported', () => {
+test('a registered package without its file is reported when its project has other files', () => {
   const root = tap();
-  assert.deepEqual(layoutProblems(root, parseRegistry(text({ ...registry, packages: [...registry.packages, { token: 'ghost', type: 'formula', project: 'LennardZuendorf/ghost', platforms: ['macos'] }] }))), ['registered package has no file: Formula/ghost.rb']);
+  assert.deepEqual(layoutProblems(root, parseRegistry(text({ ...registry, packages: [...registry.packages, { token: 'ghost', type: 'formula', project: 'LennardZuendorf/vibe', platforms: ['macos'] }] }))), ['registered package has no file: Formula/ghost.rb']);
+});
+
+test('a project with no files at all is pending, not missing, and CI skips it', () => {
+  const root = tap();
+  const withPending = parseRegistry(text({ ...registry, packages: [...registry.packages, { token: 'mesh', type: 'formula', project: 'LennardZuendorf/mesh', platforms: ['macos', 'linux'] }] }));
+  assert.deepEqual(layoutProblems(root, withPending), []);
+  const pending = pendingProjects(root, withPending);
+  assert.deepEqual([...pending], ['LennardZuendorf/mesh']);
+  assert.equal(matrix(withPending, pending).include.some(entry => entry.token === 'mesh'), false);
+  assert.equal(matrix(withPending).include.some(entry => entry.token === 'mesh'), true);
+});
+
+test('one missing file of a project that has others is still reported', () => {
+  const root = tap();
+  unlinkSync(join(root, 'Casks/shards.rb'));
+  assert.deepEqual(layoutProblems(root, parseRegistry(text(registry))), ['registered package has no file: Casks/shards.rb']);
 });
 
 test('a formula whose homepage names another project is refused', () => {
@@ -97,7 +113,7 @@ test('the release check reads the base commit and rejects a removed package', ()
   git('config', 'user.email', 'test@example.com');
   git('config', 'user.name', 'Test');
   mkdirSync(join(root, 'Formula'));
-  const rproxy = readFileSync(new URL('../Formula/rproxy.rb', import.meta.url), 'utf8');
+  const rproxy = readFileSync(new URL('./fixtures/packages/rproxy.rb', import.meta.url), 'utf8');
   writeFileSync(join(root, 'Formula/rproxy.rb'), rproxy);
   git('add', '.');
   git('commit', '-qm', 'base');
@@ -122,7 +138,7 @@ test('outside a pull request the release check compares with the merge base of o
   git(root, 'config', 'user.email', 'test@example.com');
   git(root, 'config', 'user.name', 'Test');
   mkdirSync(join(root, 'Formula'));
-  writeFileSync(join(root, 'Formula/rproxy.rb'), readFileSync(new URL('../Formula/rproxy.rb', import.meta.url), 'utf8'));
+  writeFileSync(join(root, 'Formula/rproxy.rb'), readFileSync(new URL('./fixtures/packages/rproxy.rb', import.meta.url), 'utf8'));
   git(root, 'add', '.');
   git(root, 'commit', '-qm', 'base');
   git(root, 'remote', 'add', 'origin', origin);

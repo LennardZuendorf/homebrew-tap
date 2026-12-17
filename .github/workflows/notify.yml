@@ -1,0 +1,53 @@
+name: Notify the tap
+
+# The one way a product tells the tap it released. Every product calls this as the last job of its
+# release run, after the stable release is public:
+#
+#   notify-tap:
+#     needs: <the job that published the release>
+#     if: <stable tag only>
+#     uses: LennardZuendorf/homebrew-tap/.github/workflows/notify.yml@main
+#     secrets:
+#       token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+#
+# It only dispatches. It never waits for the tap: the reconciler renders, verifies and merges on its
+# own schedule (publish.yml, then verify.yml), which takes far longer than any product should hold
+# its release run open. A product release is done when its assets are public and this job is green.
+# Whether the tap installs it is the tap's own verify.yml and its post-merge public install checks.
+
+on:
+  workflow_call:
+    secrets:
+      token:
+        description: HOMEBREW_TAP_TOKEN of the calling repository (may dispatch to the tap)
+        required: true
+
+permissions: {}
+
+jobs:
+  notify:
+    name: notify the Homebrew tap
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dispatch a release event to the tap
+        env:
+          GH_TOKEN: ${{ secrets.token }}
+          # In a called workflow `github.repository` is the caller: the project that released.
+          PROJECT: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -eu
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::HOMEBREW_TAP_TOKEN is not set in $PROJECT; the release is public but the tap was not notified. Add the secret and re-run this job."
+            exit 1
+          fi
+          for attempt in 1 2 3; do
+            if gh api repos/LennardZuendorf/homebrew-tap/dispatches -f event_type=release -f "client_payload[project]=$PROJECT" -f "client_payload[tag]=$TAG"; then
+              echo "notified the tap: $PROJECT $TAG"
+              exit 0
+            fi
+            sleep $((attempt * 10))
+          done
+          echo "::error::tap dispatch failed three times; $PROJECT $TAG is public but the tap was not notified. Re-run this job, or run the tap's publish.yml by hand."
+          exit 1

@@ -9,6 +9,7 @@ package names the project that owns it.
 | `shards-cli` (formula) | `brew install LennardZuendorf/tap/shards-cli` | [LennardZuendorf/shards](https://github.com/LennardZuendorf/shards) |
 | `shards` (cask, desktop app) | `brew install --cask LennardZuendorf/tap/shards` | [LennardZuendorf/shards](https://github.com/LennardZuendorf/shards) |
 | `rproxy` (formula) | `brew install LennardZuendorf/tap/rproxy` | [LennardZuendorf/proxy](https://github.com/LennardZuendorf/proxy) |
+| `mesh` (formula) | `brew install LennardZuendorf/tap/mesh` | [LennardZuendorf/mesh](https://github.com/LennardZuendorf/mesh) |
 
 The authoritative list is [`packages.json`](packages.json).
 
@@ -29,6 +30,11 @@ Open Anyway.
 **rproxy** installs the single `rproxy` binary and nothing else apart from license notices
 in `pkgshare`. macOS 15 or later and Linux, x86_64 and arm64.
 
+**mesh** installs the native `meshed` CLI and nothing else. Running `meshed` without a mode syncs
+every configured repository (fetch, commit, merge, push); check a configuration first with
+`meshed --config PATH --check`. macOS and Linux, x86_64 and arm64. Registered before its first
+stable release: the reconciler adds `Formula/mesh.rb` when that release is published.
+
 Uninstall with `brew uninstall vibe-kit`, `brew uninstall shards-cli` or
 `brew uninstall --cask shards`. No uninstall removes a vault or configuration.
 
@@ -42,8 +48,7 @@ Uninstall with `brew uninstall vibe-kit`, `brew uninstall shards-cli` or
 - A formula or cask's `homepage` must name its owning project.
 - Stable releases only. A prerelease is never published here, and a publisher never moves the
   tap to an older version.
-- Adding a project: add its packages to `packages.json`, give the project a
-  `packaging/homebrew/render`, then run the reconciler.
+- Adding a project: see **Adding a project** below.
 
 `node scripts/check-tap.mjs check` validates the registry and the layout. CI runs it with the
 Ruby syntax, `brew style`, `brew audit` and an install and test of every package on each
@@ -51,31 +56,67 @@ runner its platforms name.
 
 ## How releases arrive
 
-- **Contract.** Each product has `packaging/homebrew/render <release-dir> <out-dir>` at its
-  release tag. After a stable release is public, the product sends `repository_dispatch`
-  (`event_type: release`) to this repo using `HOMEBREW_TAP_TOKEN`. That step fails if the
-  token is missing.
-- **`publish.yml`** reconciles all projects: it renders each through its render script at its
-  tag and opens one `publish/<repo>` PR per project with squash auto-merge, which lands after
-  `verify` passes. A failed project turns the run red without blocking the others. The
-  release-ordering check (`scripts/check-release-order.mjs`) runs in `verify.yml`'s `registry`
-  job through `node scripts/check-tap.mjs check`. It rejects removal, an older version, or
-  changed URLs or hashes for the same version.
+One contract for every product. A product that follows it can release without touching the tap.
+
+**What a product owns**
+
+1. `packaging/homebrew/render <release-dir> <out-dir>` at every release tag. It reads the release
+   assets and `SHA256SUMS`, writes only its own `Formula/` and `Casks/` files, needs no network or
+   token, and its output passes `brew style`. Only POSIX `sh`, `node` and `python3` as found on
+   `ubuntu-latest` may be used.
+2. A stable `vMAJOR.MINOR.PATCH` release with every asset and a `SHA256SUMS` asset, published as
+   GitHub's latest release. Prereleases never reach the tap.
+3. **Immutable assets.** An asset is never replaced once the release is public (no
+   `gh release upload --clobber` on a published release). A broken release gets a new patch
+   version. Replacing bytes under the same version breaks every pinned `sha256`, and the tap
+   refuses to re-pin a version it already carries.
+4. One notify job at the end of the release run, through this tap's shared workflow:
+
+   ```yaml
+   notify-tap:
+     needs: publish            # the job that made the release public
+     if: <stable tags only>
+     uses: LennardZuendorf/homebrew-tap/.github/workflows/notify.yml@main
+     secrets:
+       token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+   ```
+
+   The release run never waits for the tap. The reconciler takes longer than the release run should
+   stay open (render, a full `verify`, then the merge), so a product-side wait can only fail a
+   release whose assets are already public.
+
+**What the tap does**
+
+- **`publish.yml`** reconciles all projects on every dispatch, on every push to `main` and on demand.
+  It renders each project with that project's render script at its tag, runs `brew style` on the
+  output, validates every URL and hash against the release's `SHA256SUMS`, then opens one
+  `publish/<repo>` PR per project with squash auto-merge. A failed project turns the run red
+  without blocking the others.
+- A project the tap already carries is also checked against its release's `SHA256SUMS`. Replaced
+  or missing assets turn the run red and name the asset.
+- **`verify.yml`** gates every PR (registry, release order, syntax, style, audit, install and test
+  on every runner, fetch of every URL), and after each merge installs the changed packages from the
+  public tap.
 - **Manual recovery:** `gh workflow run publish.yml -R LennardZuendorf/homebrew-tap`.
-- **Owner settings, once:**
-  1. Allow auto-merge in the repository settings.
-  2. Create a fine-grained PAT on this repo only with Contents read/write and Pull requests
-     read/write. Store it as `HOMEBREW_TAP_TOKEN` in homebrew-tap, vibe, shards and proxy.
-  3. In the ruleset "Main Protection", require the check `verify` and up-to-date branches.
 
-  Until auto-merge has been proven once (a first successful unattended merge), a reconciler
-  PR may wait for a manual merge.
+**Owner settings, once**
 
-- **Migration order (one time):**
-  1. Merge open PR #10 (vibe-kit 0.6.1) by hand under the current ruleset.
-  2. Merge this tap change.
-  3. Switch the ruleset's required check to `verify`.
-  4. Merge the vibe, shards and proxy changes in any order.
+1. Allow auto-merge in this repository's settings.
+2. Create a fine-grained PAT for this repository only, with Contents read/write and Pull requests
+   read/write. Store it as `HOMEBREW_TAP_TOKEN` here **and** in every product repository. It is
+   required here: PRs opened or merged with the workflow's own `GITHUB_TOKEN` start no other
+   workflow, so `verify` would never run and nothing would merge. `publish.yml` fails if it is unset.
+3. In the ruleset "Main Protection", require the check `verify` and up-to-date branches.
 
-  Existing release tags have no `packaging/homebrew/render`, so a tap that is behind them
-  would fail the first reconcile.
+## Adding a project
+
+1. The project ships the product side of the contract above: render script, release workflow,
+   notify job, `HOMEBREW_TAP_TOKEN` secret.
+2. The project's packages go into `packages.json`.
+3. One tap PR adds the project's packages to `packages.json`. This may land before the first
+   release: a project with no package files yet is pending. The layout check allows it, CI skips
+   it, and the reconciler skips it until a stable release exists.
+4. The first stable release notifies the tap; `publish.yml` renders the project's first files and
+   opens the PR, which `verify` proves like any other release. Later releases arrive the same way.
+
+The tap's own tests use frozen copies under `scripts/fixtures/`; they never follow a release.
