@@ -6,10 +6,12 @@ import { fileVersion, parseSums, urlShaPairs, validateRendered } from './release
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const sums = name => parseSums(readFileSync(new URL(`./fixtures/sums/${name}.txt`, import.meta.url), 'utf8'));
 const packages = JSON.parse(read('packages.json')).packages;
-const rproxy = read('Formula/rproxy.rb'), cli = read('Formula/shards-cli.rb'), cask = read('Casks/shards.rb'), vibe = read('Formula/vibe-kit.rb');
-// Versions come from the committed files, never from a literal: a version bump must not be able to
-// break this suite, and a missing fixture for a new version should say so by name (ENOENT on the path).
-const vibeVersion = fileVersion('formula', vibe), caskVersion = fileVersion('cask', cask), proxyVersion = fileVersion('formula', rproxy);
+// Frozen copies of rendered files with the SHA256SUMS they came from. They never follow a release:
+// the live Formula/ and Casks/ are checked against the real downloads by verify.yml's `fetch` job
+// and by `publish.mjs validate` at render time, so this suite cannot go red because a product shipped.
+const fixture = name => readFileSync(new URL(`./fixtures/packages/${name}.rb`, import.meta.url), 'utf8');
+const rproxy = fixture('rproxy'), cli = fixture('shards-cli'), cask = fixture('shards-cask'), vibe = fixture('vibe-kit');
+const vibeVersion = '0.6.3', caskVersion = '0.5.1', proxyVersion = '0.2.0';
 const bumpPatch = version => { const [major, minor, patch] = version.split('.').map(Number); return `${major}.${minor}.${patch + 1}`; };
 const driftDigest = text => { const digest = text.match(/[0-9a-f]{64}/)[0]; return text.replace(digest, (digest[0] === 'a' ? 'b' : 'a') + digest.slice(1)); };
 const shards = { project: 'LennardZuendorf/shards', version: caskVersion, sums: sums(`shards-${caskVersion}`), packages };
@@ -21,7 +23,7 @@ test('parseSums reads sha256sum lines and rejects malformed ones', () => {
   assert.throws(() => parseSums(`${'a'.repeat(64)}  a\n${'b'.repeat(64)}  a\n`), /duplicate/);
 });
 
-test('validateRendered accepts the committed files at their own versions', () => {
+test('validateRendered accepts the fixture files at their own versions', () => {
   validateRendered({ project: 'LennardZuendorf/proxy', version: proxyVersion, files: [{ path: 'Formula/rproxy.rb', text: rproxy }], sums: sums(`proxy-${proxyVersion}`), packages });
   validateRendered({ ...shards, files: shardsFiles });
   validateRendered({ project: 'LennardZuendorf/vibe', version: vibeVersion, files: [{ path: 'Formula/vibe-kit.rb', text: vibe }], sums: sums(`vibe-${vibeVersion}`), packages });

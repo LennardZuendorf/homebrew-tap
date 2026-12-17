@@ -2,8 +2,11 @@ name: Publish releases
 
 # Products send repository_dispatch (event_type: release) after publishing a release; they never
 # write to the tap. This workflow reconciles every project in packages.json against its latest
-# release. The payload is only a log label. The pr and close jobs act on this repository only, so
-# they use its own token; HOMEBREW_TAP_TOKEN is an optional override. Neither runs product code.
+# release. The payload is only a log label. Neither the pr nor the close job runs product code.
+#
+# HOMEBREW_TAP_TOKEN is required, never optional. A PR opened or auto-merged with the workflow's
+# own GITHUB_TOKEN starts no `pull_request` or `push` workflow, so verify.yml never ran on its own
+# and every reconciler PR waited for a hand re-run. Without the secret the plan job fails and says so.
 
 on:
   repository_dispatch:
@@ -34,9 +37,14 @@ jobs:
       - id: plan
         env:
           GH_TOKEN: ${{ github.token }}
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           LABEL: ${{ github.event.client_payload.project || github.event_name }}
         run: |
           set -eu
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "::error::HOMEBREW_TAP_TOKEN is not set in this repository. PRs opened with GITHUB_TOKEN never start verify.yml, so nothing could merge. Add the secret (README, Owner settings) and re-run."
+            exit 1
+          fi
           echo "reconciling all projects (trigger: $LABEL)"
           node scripts/publish.mjs plan
 
@@ -82,6 +90,16 @@ jobs:
           fi
           mkdir -p "$PWD/out"
           src/packaging/homebrew/render "$PWD/rel" "$PWD/out"
+      # A style offence used to surface only in the PR's verify run, after the release was public.
+      # Fail here instead, with the product named, so the renderer gets fixed at the source.
+      - name: brew style the rendered files
+        run: |
+          set -eu
+          eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          set --
+          for dir in Formula Casks; do [ -d "out/$dir" ] && set -- "$@" "out/$dir"; done
+          [ $# -gt 0 ] || { echo "::error::$PROJECT v$VERSION rendered no Formula/ or Casks/ files"; exit 1; }
+          brew style "$@" || { echo "::error::$PROJECT v$VERSION: packaging/homebrew/render output fails brew style; fix the renderer and cut a patch release"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: rendered-${{ matrix.repo }}
@@ -102,13 +120,13 @@ jobs:
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.matrix) }}
     env:
-      GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN || github.token }}
+      GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
       PROJECT: ${{ matrix.project }}
       VERSION: ${{ matrix.version }}
     steps:
       - uses: actions/checkout@v4
         with:
-          token: ${{ secrets.HOMEBREW_TAP_TOKEN || github.token }}
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
           fetch-depth: 0
       - id: rendered
         uses: actions/download-artifact@v4
@@ -131,7 +149,7 @@ jobs:
         run: node scripts/publish.mjs validate "$PROJECT" "$VERSION" "$RUNNER_TEMP/out" "$RUNNER_TEMP/SHA256SUMS"
       - name: Open auto-merge PR
         if: steps.rendered.outcome == 'success'
-        run: node scripts/publish.mjs pr "$PROJECT" "$VERSION" "$RUNNER_TEMP/out" "$RUNNER_TEMP/SHA256SUMS"
+        run: node scripts/publish.mjs pr "$PROJECT" "$VERSION" "$RUNNER_TEMP/out"
 
   close:
     needs: plan
@@ -143,7 +161,7 @@ jobs:
       pull-requests: write
       issues: write
     env:
-      GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN || github.token }}
+      GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
       CLOSE: ${{ needs.plan.outputs.close }}
     steps:
       - uses: actions/checkout@v4
