@@ -96,8 +96,9 @@ jobs:
         run: |
           set -eu
           eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+          # Absolute file paths: brew reads a relative `out/Formula` as the tap `out/homebrew-formula`.
           set --
-          for dir in Formula Casks; do [ -d "out/$dir" ] && set -- "$@" "out/$dir"; done
+          for file in "$PWD"/out/Formula/*.rb "$PWD"/out/Casks/*.rb; do [ -f "$file" ] && set -- "$@" "$file"; done
           [ $# -gt 0 ] || { echo "::error::$PROJECT v$VERSION rendered no Formula/ or Casks/ files"; exit 1; }
           brew style "$@" || { echo "::error::$PROJECT v$VERSION: packaging/homebrew/render output fails brew style; fix the renderer and cut a patch release"; exit 1; }
       - uses: actions/upload-artifact@v4
