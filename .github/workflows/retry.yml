@@ -1,0 +1,43 @@
+name: Retry unstarted jobs
+
+# GitHub's macOS arm64 pool sometimes never starts a job ("not acquired by Runner").
+# That is capacity, not a defect: re-run the failed jobs once, and only when every failed
+# job was one GitHub never started. Real failures are never retried.
+
+on:
+  workflow_run:
+    workflows: [Verify tap]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RUN_ID: ${{ github.event.workflow_run.id }}
+    steps:
+      - name: Re-run when only unstarted jobs failed
+        run: |
+          set -eu
+          # `verify` is the aggregate gate: it fails whenever another job did, so it is not evidence.
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/1/jobs?per_page=100" \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | select(.name != "verify") | "\(.id)\t\(.name)"' \
+            > "$RUNNER_TEMP/failed.tsv"
+          if [ ! -s "$RUNNER_TEMP/failed.tsv" ]; then echo "no failed job besides the gate; nothing to retry"; exit 0; fi
+          while IFS="$(printf '\t')" read -r id name; do
+            messages=$(gh api "repos/$GITHUB_REPOSITORY/check-runs/$id/annotations" --jq '.[].message')
+            if grep -q 'not acquired by Runner' <<< "$messages"; then
+              echo "unstarted: $name"
+            else
+              echo "real failure: $name; not retrying"
+              exit 0
+            fi
+          done < "$RUNNER_TEMP/failed.tsv"
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/rerun-failed-jobs"
+          echo "re-ran the failed jobs of run $RUN_ID once"
