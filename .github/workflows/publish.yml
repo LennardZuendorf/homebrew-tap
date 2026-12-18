@@ -100,7 +100,15 @@ jobs:
           set --
           for file in "$PWD"/out/Formula/*.rb "$PWD"/out/Casks/*.rb; do [ -f "$file" ] && set -- "$@" "$file"; done
           [ $# -gt 0 ] || { echo "::error::$PROJECT v$VERSION rendered no Formula/ or Casks/ files"; exit 1; }
-          brew style "$@" || { echo "::error::$PROJECT v$VERSION: packaging/homebrew/render output fails brew style; fix the renderer and cut a patch release"; exit 1; }
+          # Blame the renderer only for real offences; a brew that cannot run is the tap's problem.
+          if brew style "$@" > "$RUNNER_TEMP/style.log" 2>&1; then cat "$RUNNER_TEMP/style.log"; exit 0; fi
+          cat "$RUNNER_TEMP/style.log"
+          if grep -Eq '[0-9]+ offenses? detected' "$RUNNER_TEMP/style.log"; then
+            echo "::error::$PROJECT v$VERSION: packaging/homebrew/render output fails brew style; fix the renderer and cut a patch release"
+          else
+            echo "::error::$PROJECT v$VERSION: brew style did not run (tap-side failure, not the renderer); fix publish.yml, then rerun publish.yml"
+          fi
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: rendered-${{ matrix.repo }}

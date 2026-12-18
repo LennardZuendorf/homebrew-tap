@@ -32,8 +32,7 @@ in `pkgshare`. macOS 15 or later and Linux, x86_64 and arm64.
 
 **mesh** installs the native `meshed` CLI and nothing else. Running `meshed` without a mode syncs
 every configured repository (fetch, commit, merge, push); check a configuration first with
-`meshed --config PATH --check`. macOS and Linux, x86_64 and arm64. Registered before its first
-stable release: the reconciler adds `Formula/mesh.rb` when that release is published.
+`meshed --config PATH --check`. macOS and Linux, x86_64 and arm64.
 
 Uninstall with `brew uninstall vibe-kit`, `brew uninstall shards-cli` or
 `brew uninstall --cask shards`. No uninstall removes a vault or configuration.
@@ -97,6 +96,8 @@ One contract for every product. A product that follows it can release without to
 - **`verify.yml`** gates every PR (registry, release order, syntax, style, audit, install and test
   on every runner, fetch of every URL), and after each merge installs the changed packages from the
   public tap.
+- **`retry.yml`** re-runs a failed `Verify tap` run once when every failed job is one GitHub never
+  started (macOS arm64 capacity, "not acquired by Runner"). Any real failure is left red.
 - **Manual recovery:** `gh workflow run publish.yml -R LennardZuendorf/homebrew-tap`.
 
 **Owner settings, once**

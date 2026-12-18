@@ -77,7 +77,8 @@ jobs:
   audit:
     name: style and audit
     needs: registry
-    runs-on: macos-15
+    # Not an arch check: keep it off the starved macOS arm64 pool.
+    runs-on: macos-15-intel
     timeout-minutes: 20
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
@@ -152,7 +153,8 @@ jobs:
   fetch:
     name: every download URL and hash
     needs: registry
-    runs-on: macos-15
+    # Fetches every OS and arch from one host: keep it off the starved macOS arm64 pool.
+    runs-on: macos-15-intel
     timeout-minutes: 30
     env:
       HOMEBREW_NO_AUTO_UPDATE: "1"
