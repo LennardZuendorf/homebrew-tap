@@ -42,16 +42,34 @@ Uninstall with `brew uninstall vibe-kit`, `brew uninstall shards-cli` or
 - Every package is a file in `Formula/` or `Casks/`, named after its token, and listed in
   `packages.json` with its owning project.
 - Products no longer write tap files. The tap's reconciler (`publish.yml`) renders and
-  commits every package file; only the tap changes `README.md`, `packages.json`, `scripts/`
-  or `.github/`.
+  commits every package file; only the tap changes `README.md`, `Taskfile.yml`, `packages.json`,
+  `scripts/` or `.github/`.
 - A formula or cask's `homepage` must name its owning project.
 - Stable releases only. A prerelease is never published here, and a publisher never moves the
   tap to an older version.
 - Adding a project: see **Adding a project** below.
 
-`node scripts/check-tap.mjs check` validates the registry and the layout. CI runs it with the
-Ruby syntax, `brew style`, `brew audit` and an install and test of every package on each
-runner its platforms name.
+## Checks
+
+`ci.yml` runs on pull requests. `scripts/changes.mjs` picks what the changed files can affect,
+and `scripts/check.mjs` holds the commands, which [Task](https://taskfile.dev) runs locally too.
+
+| Job | What it checks | Runs when |
+|---|---|---|
+| `lint` | Ruby and Node syntax, registry, layout and release order, workflow syntax, `brew style`, `brew readall` for every OS and arch, formula audit | anything but docs changed |
+| `test` | script tests; download and hash of every OS and arch; Linux install and `brew test` | a formula, cask, script or tooling changed |
+| `test (macos)` | Apple silicon install and `brew test`; cask audit, install and removal | a formula, cask or tooling changed |
+| `ci` | the one required check: every job above did what the changes called for | always |
+
+A changed formula or cask is checked on its own. A change to the tooling (workflows, scripts,
+`packages.json`, or any file the rules do not know) checks every package. No runner installs on
+Intel: `test` still downloads the Intel assets and compares their hashes.
+
+```sh
+task check              # what a pull request would run for your changes
+task check -- --all     # everything
+task check -- --brew    # also tap this checkout (committed state) and install the packages
+```
 
 ## How releases arrive
 
@@ -81,7 +99,7 @@ One contract for every product. A product that follows it can release without to
    ```
 
    The release run never waits for the tap. The reconciler takes longer than the release run should
-   stay open (render, a full `verify`, then the merge), so a product-side wait can only fail a
+   stay open (render, the tap's CI, then the merge), so a product-side wait can only fail a
    release whose assets are already public.
 
 **What the tap does**
@@ -93,10 +111,9 @@ One contract for every product. A product that follows it can release without to
   without blocking the others.
 - A project the tap already carries is also checked against its release's `SHA256SUMS`. Replaced
   or missing assets turn the run red and name the asset.
-- **`verify.yml`** gates every PR (registry, release order, syntax, style, audit, install and test
-  on every runner, fetch of every URL), and after each merge installs the changed packages from the
-  public tap.
-- **`retry.yml`** re-runs a failed `Verify tap` run once when every failed job is one GitHub never
+- **`ci.yml`** gates every PR (see **Checks**), and after each merge installs the changed packages
+  from the public tap.
+- **`retry.yml`** re-runs a failed `CI` run once when every failed job is one GitHub never
   started (macOS arm64 capacity, "not acquired by Runner"). Any real failure is left red.
 - **Manual recovery:** `gh workflow run publish.yml -R LennardZuendorf/homebrew-tap`.
 
@@ -106,8 +123,8 @@ One contract for every product. A product that follows it can release without to
 2. Create a fine-grained PAT for this repository only, with Contents read/write and Pull requests
    read/write. Store it as `HOMEBREW_TAP_TOKEN` here **and** in every product repository. It is
    required here: PRs opened or merged with the workflow's own `GITHUB_TOKEN` start no other
-   workflow, so `verify` would never run and nothing would merge. `publish.yml` fails if it is unset.
-3. In the ruleset "Main Protection", require the check `verify` and up-to-date branches.
+   workflow, so `ci` would never run and nothing would merge. `publish.yml` fails if it is unset.
+3. In the ruleset "Main Protection", require the check `ci` and up-to-date branches.
 
 ## Adding a project
 
@@ -118,6 +135,6 @@ One contract for every product. A product that follows it can release without to
    release: a project with no package files yet is pending. The layout check allows it, CI skips
    it, and the reconciler skips it until a stable release exists.
 4. The first stable release notifies the tap; `publish.yml` renders the project's first files and
-   opens the PR, which `verify` proves like any other release. Later releases arrive the same way.
+   opens the PR, which `ci` proves like any other release. Later releases arrive the same way.
 
 The tap's own tests use frozen copies under `scripts/fixtures/`; they never follow a release.

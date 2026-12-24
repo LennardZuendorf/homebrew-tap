@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const TYPES = { formula: 'Formula', cask: 'Casks' };
 export const PLATFORM_RUNNERS = { macos: ['macos-15', 'macos-15-intel'], linux: ['ubuntu-24.04'] };
 // Everything a project may never create at the tap root. Anything else is a stray file.
-export const TAP_OWNED = ['.git', '.github', '.gitignore', 'Casks', 'Formula', 'LICENSE', 'README.md', 'packages.json', 'scripts'];
+export const TAP_OWNED = ['.git', '.github', '.gitignore', 'Casks', 'Formula', 'LICENSE', 'README.md', 'Taskfile.yml', 'packages.json', 'scripts'];
 const PACKAGE_KEYS = ['token', 'type', 'project', 'platforms', 'app'];
 const TOKEN = /^[a-z0-9][a-z0-9-]*$/;
 const REPO = /^[A-Za-z0-9][A-Za-z0-9-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;

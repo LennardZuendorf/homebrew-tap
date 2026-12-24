@@ -1,0 +1,20 @@
+# The same commands CI runs (scripts/check.mjs). Add `-- --brew` for the steps that tap and
+# install into your Homebrew.
+version: '3'
+
+tasks:
+  lint:
+    desc: Ruby and Node syntax, registry and release order, workflow syntax, brew style and audit
+    cmds:
+      - node scripts/check.mjs lint {{.CLI_ARGS}}
+
+  test:
+    desc: Script tests and download hashes; with --brew, install the packages
+    cmds:
+      - node scripts/check.mjs test {{.CLI_ARGS}}
+      - node scripts/check.mjs test-macos {{.CLI_ARGS}}
+
+  check:
+    desc: What a pull request runs for your changes (-- --all for everything)
+    cmds:
+      - node scripts/check.mjs {{.CLI_ARGS}}

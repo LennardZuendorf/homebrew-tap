@@ -5,7 +5,7 @@ name: Publish releases
 # release. The payload is only a log label. Neither the pr nor the close job runs product code.
 #
 # HOMEBREW_TAP_TOKEN is required, never optional. A PR opened or auto-merged with the workflow's
-# own GITHUB_TOKEN starts no `pull_request` or `push` workflow, so verify.yml never ran on its own
+# own GITHUB_TOKEN starts no `pull_request` or `push` workflow, so the tap's CI never ran on its own
 # and every reconciler PR waited for a hand re-run. Without the secret the plan job fails and says so.
 
 on:
@@ -42,7 +42,7 @@ jobs:
         run: |
           set -eu
           if [ -z "$TAP_TOKEN" ]; then
-            echo "::error::HOMEBREW_TAP_TOKEN is not set in this repository. PRs opened with GITHUB_TOKEN never start verify.yml, so nothing could merge. Add the secret (README, Owner settings) and re-run."
+            echo "::error::HOMEBREW_TAP_TOKEN is not set in this repository. PRs opened with GITHUB_TOKEN never start ci.yml, so nothing could merge. Add the secret (README, Owner settings) and re-run."
             exit 1
           fi
           echo "reconciling all projects (trigger: $LABEL)"
@@ -90,7 +90,7 @@ jobs:
           fi
           mkdir -p "$PWD/out"
           src/packaging/homebrew/render "$PWD/rel" "$PWD/out"
-      # A style offence used to surface only in the PR's verify run, after the release was public.
+      # A style offence used to surface only in the PR's CI run, after the release was public.
       # Fail here instead, with the product named, so the renderer gets fixed at the source.
       - name: brew style the rendered files
         run: |
