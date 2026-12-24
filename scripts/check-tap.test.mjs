@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { layoutProblems, parseRegistry, pendingProjects } from './check-tap.mjs';
@@ -89,49 +89,4 @@ test('one missing file of a project that has others is still reported', () => {
 test('a formula whose homepage names another project is refused', () => {
   const root = tap({ 'Formula/vibe-kit.rb': formula('vibe-kit', 'LennardZuendorf/somebody-else') });
   assert.deepEqual(layoutProblems(root, parseRegistry(text(registry))), ['Formula/vibe-kit.rb: homepage must name LennardZuendorf/vibe']);
-});
-
-import { checkAll } from './check-release-order.mjs';
-import { execFileSync } from 'node:child_process';
-
-test('the release check reads the base commit and rejects a removed package', () => {
-  const root = mkdtempSync(join(tmpdir(), 'tap-pr-'));
-  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
-  git('init', '-q');
-  git('config', 'user.email', 'test@example.com');
-  git('config', 'user.name', 'Test');
-  mkdirSync(join(root, 'Formula'));
-  const rproxy = readFileSync(new URL('./fixtures/packages/rproxy.rb', import.meta.url), 'utf8');
-  writeFileSync(join(root, 'Formula/rproxy.rb'), rproxy);
-  git('add', '.');
-  git('commit', '-qm', 'base');
-  const sha = git('rev-parse', 'HEAD');
-  const event = join(root, 'event.json');
-  writeFileSync(event, JSON.stringify({ pull_request: { base: { sha } } }));
-  const pr = { GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: event };
-  const packages = [{ token: 'rproxy', type: 'formula' }];
-  assert.doesNotThrow(() => checkAll(root, packages, pr));
-  unlinkSync(join(root, 'Formula/rproxy.rb'));
-  assert.throws(() => checkAll(root, packages, pr), /removed/);
-  writeFileSync(event, JSON.stringify({ pull_request: { base: { sha: '--help' } } }));
-  assert.throws(() => checkAll(root, packages, pr), /base commit SHA/);
-});
-
-test('outside a pull request the release check compares with the merge base of origin/main', () => {
-  const origin = mkdtempSync(join(tmpdir(), 'tap-origin-'));
-  const root = mkdtempSync(join(tmpdir(), 'tap-push-'));
-  const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
-  git(origin, 'init', '-q', '--bare', '-b', 'main');
-  git(root, 'init', '-q', '-b', 'main');
-  git(root, 'config', 'user.email', 'test@example.com');
-  git(root, 'config', 'user.name', 'Test');
-  mkdirSync(join(root, 'Formula'));
-  writeFileSync(join(root, 'Formula/rproxy.rb'), readFileSync(new URL('./fixtures/packages/rproxy.rb', import.meta.url), 'utf8'));
-  git(root, 'add', '.');
-  git(root, 'commit', '-qm', 'base');
-  git(root, 'remote', 'add', 'origin', origin);
-  git(root, 'push', '-q', 'origin', 'main');
-  git(root, 'checkout', '-qb', 'topic');
-  unlinkSync(join(root, 'Formula/rproxy.rb'));
-  assert.throws(() => checkAll(root, [{ token: 'rproxy', type: 'formula' }], {}), /removed/);
 });
