@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { packageFile, parseRegistry, pendingProjects } from './check-tap.mjs';
 
 // Prose no check reads.
-const DOCS = /^(README\.md|LICENSE)$/;
+const DOCS = /^((README|AGENTS|CLAUDE)\.md|LICENSE)$/;
 const PACKAGE = /^(Formula|Casks)\/[^/]+\.rb$/;
 // Tests and frozen fixtures cannot change what a package installs.
 const TESTS = /^scripts\/([^/]+\.test\.mjs|fixtures\/.+)$/;

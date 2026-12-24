@@ -30,6 +30,7 @@ const everything = { formulae: ['cli', 'maconly'], casks: ['app'] };
 const cases = [
   // changed files, jobs, linux installs, macos installs, casks
   [['README.md'], '', [], [], []],
+  [['AGENTS.md'], '', [], [], []],
   [['Formula/cli.rb', 'README.md'], 'lint test macos', ['cli'], ['cli'], []],
   [['Formula/maconly.rb'], 'lint test macos', [], ['maconly'], []],
   [['Casks/app.rb'], 'lint test macos', [], [], ['app']],
