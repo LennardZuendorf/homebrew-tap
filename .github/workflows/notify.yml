@@ -11,9 +11,9 @@ name: Notify the tap
 #       token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
 #
 # It only dispatches. It never waits for the tap: the reconciler renders, verifies and merges on its
-# own schedule (publish.yml, then verify.yml), which takes far longer than any product should hold
+# own schedule (publish.yml, then ci.yml), which takes far longer than any product should hold
 # its release run open. A product release is done when its assets are public and this job is green.
-# Whether the tap installs it is the tap's own verify.yml and its post-merge public install checks.
+# Whether the tap installs it is the tap's own ci.yml and its post-merge public install checks.
 
 on:
   workflow_call:

@@ -6,7 +6,7 @@ name: Retry unstarted jobs
 
 on:
   workflow_run:
-    workflows: [Verify tap]
+    workflows: [CI]
     types: [completed]
 
 permissions:
@@ -25,9 +25,9 @@ jobs:
       - name: Re-run when only unstarted jobs failed
         run: |
           set -eu
-          # `verify` is the aggregate gate: it fails whenever another job did, so it is not evidence.
+          # `ci` is the aggregate gate: it fails whenever another job did, so it is not evidence.
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/1/jobs?per_page=100" \
-            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | select(.name != "verify") | "\(.id)\t\(.name)"' \
+            --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | select(.name != "ci") | "\(.id)\t\(.name)"' \
             > "$RUNNER_TEMP/failed.tsv"
           if [ ! -s "$RUNNER_TEMP/failed.tsv" ]; then echo "no failed job besides the gate; nothing to retry"; exit 0; fi
           while IFS="$(printf '\t')" read -r id name; do
