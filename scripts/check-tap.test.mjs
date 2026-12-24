@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { layoutProblems, matrix, parseRegistry, pendingProjects } from './check-tap.mjs';
+import { layoutProblems, parseRegistry, pendingProjects } from './check-tap.mjs';
 
 const registry = {
   schema_version: 1,
@@ -72,14 +72,12 @@ test('a registered package without its file is reported when its project has oth
   assert.deepEqual(layoutProblems(root, parseRegistry(text({ ...registry, packages: [...registry.packages, { token: 'ghost', type: 'formula', project: 'LennardZuendorf/vibe', platforms: ['macos'] }] }))), ['registered package has no file: Formula/ghost.rb']);
 });
 
-test('a project with no files at all is pending, not missing, and CI skips it', () => {
+test('a project with no files at all is pending, not missing', () => {
   const root = tap();
   const withPending = parseRegistry(text({ ...registry, packages: [...registry.packages, { token: 'mesh', type: 'formula', project: 'LennardZuendorf/mesh', platforms: ['macos', 'linux'] }] }));
   assert.deepEqual(layoutProblems(root, withPending), []);
   const pending = pendingProjects(root, withPending);
   assert.deepEqual([...pending], ['LennardZuendorf/mesh']);
-  assert.equal(matrix(withPending, pending).include.some(entry => entry.token === 'mesh'), false);
-  assert.equal(matrix(withPending).include.some(entry => entry.token === 'mesh'), true);
 });
 
 test('one missing file of a project that has others is still reported', () => {
@@ -91,16 +89,6 @@ test('one missing file of a project that has others is still reported', () => {
 test('a formula whose homepage names another project is refused', () => {
   const root = tap({ 'Formula/vibe-kit.rb': formula('vibe-kit', 'LennardZuendorf/somebody-else') });
   assert.deepEqual(layoutProblems(root, parseRegistry(text(registry))), ['Formula/vibe-kit.rb: homepage must name LennardZuendorf/vibe']);
-});
-
-test('the install matrix runs casks only on macOS and formulae on every platform', () => {
-  const { include } = matrix(parseRegistry(text(registry)));
-  const runners = token => include.filter(entry => entry.token === token).map(entry => entry.runner).sort();
-  assert.deepEqual(runners('shards'), ['macos-15', 'macos-15-intel']);
-  assert.deepEqual(runners('shards-cli'), ['macos-15', 'macos-15-intel']);
-  assert.deepEqual(runners('vibe-kit'), ['macos-15', 'macos-15-intel', 'ubuntu-24.04']);
-  assert.equal(include.find(entry => entry.token === 'shards').app, 'Shards.app');
-  assert.equal(include.find(entry => entry.token === 'vibe-kit').app, '');
 });
 
 import { checkAll } from './check-release-order.mjs';

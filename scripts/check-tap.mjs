@@ -1,17 +1,15 @@
 #!/usr/bin/env node
-// Checks the tap registry (packages.json) against Formula/ and Casks/, and prints the CI
-// plan. Node built-ins only, so it runs on any GitHub runner without an install step.
+// Checks the tap registry (packages.json) against Formula/ and Casks/. Node built-ins only, so
+// it runs on any GitHub runner without an install step.
 //
-//   node scripts/check-tap.mjs check     validate the registry and the tap layout
-//   node scripts/check-tap.mjs packages  one "<type> <token>" line per package
-//   node scripts/check-tap.mjs matrix    JSON install matrix: one entry per package and runner
+//   node scripts/check-tap.mjs check     validate the registry, the layout and the release order
 import { checkAll } from './check-release-order.mjs';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const TYPES = { formula: 'Formula', cask: 'Casks' };
-export const PLATFORM_RUNNERS = { macos: ['macos-15', 'macos-15-intel'], linux: ['ubuntu-24.04'] };
+const PLATFORMS = ['macos', 'linux'];
 // Everything a project may never create at the tap root. Anything else is a stray file.
 export const TAP_OWNED = ['.git', '.github', '.gitignore', 'Casks', 'Formula', 'LICENSE', 'README.md', 'Taskfile.yml', 'packages.json', 'scripts'];
 const PACKAGE_KEYS = ['token', 'type', 'project', 'platforms', 'app'];
@@ -37,7 +35,7 @@ export function parseRegistry(text) {
     invariant(Object.hasOwn(TYPES, pkg.type), `${label}: unknown type ${pkg.type}`);
     invariant(typeof pkg.project === 'string' && REPO.test(pkg.project), `${label}: invalid project`);
     invariant(Array.isArray(pkg.platforms) && pkg.platforms.length > 0 && new Set(pkg.platforms).size === pkg.platforms.length &&
-      pkg.platforms.every(platform => Object.hasOwn(PLATFORM_RUNNERS, platform)), `${label}: invalid platforms`);
+      pkg.platforms.every(platform => PLATFORMS.includes(platform)), `${label}: invalid platforms`);
     if (pkg.type === 'cask') {
       invariant(typeof pkg.app === 'string' && /^[A-Za-z0-9 ._-]+\.app$/.test(pkg.app), `${label}: a cask needs an app name`);
       invariant(pkg.platforms.every(platform => platform === 'macos'), `${label}: casks are macOS only`);
@@ -77,14 +75,6 @@ export function layoutProblems(root, registry) {
   return problems;
 }
 
-export function matrix(registry, pending = new Set()) {
-  const include = [];
-  for (const pkg of registry.packages.filter(entry => !pending.has(entry.project))) for (const platform of pkg.platforms) for (const runner of PLATFORM_RUNNERS[platform]) {
-    include.push({ token: pkg.token, type: pkg.type, app: pkg.app ?? '', runner });
-  }
-  return { include };
-}
-
 function main(argv, root) {
   const [command] = argv;
   const registry = parseRegistry(readFileSync(join(root, 'packages.json'), 'utf8'));
@@ -94,13 +84,8 @@ function main(argv, root) {
     checkAll(root, registry.packages);
     const pending = pendingProjects(root, registry);
     console.log(`tap ok: ${registry.packages.length} packages in ${registry.tap}${pending.size ? ` (pending first release: ${[...pending].join(', ')})` : ''}`);
-  } else if (command === 'packages') {
-    const pending = pendingProjects(root, registry);
-    for (const pkg of registry.packages.filter(entry => !pending.has(entry.project))) console.log(`${pkg.type} ${pkg.token}`);
-  } else if (command === 'matrix') {
-    console.log(JSON.stringify(matrix(registry, pendingProjects(root, registry))));
   } else {
-    console.error('usage: check-tap.mjs check|packages|matrix');
+    console.error('usage: check-tap.mjs check');
     process.exitCode = 2;
   }
 }
