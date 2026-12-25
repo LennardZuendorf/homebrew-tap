@@ -4,22 +4,22 @@ class Mesh < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/LennardZuendorf/mesh/releases/download/v0.2.0/mesh-0.2.0-aarch64-apple-darwin.tar.gz"
-      sha256 "540f125f3741fabdb6796e6d2107a8f34f278a96444a9efe061ecb494994e15f"
+      url "https://github.com/LennardZuendorf/mesh/releases/download/v0.2.1/mesh-0.2.1-aarch64-apple-darwin.tar.gz"
+      sha256 "962fc829192cd20263d639e819df5d83a0b97157950999cbe1a33e252f51d7a8"
     end
     on_intel do
-      url "https://github.com/LennardZuendorf/mesh/releases/download/v0.2.0/mesh-0.2.0-x86_64-apple-darwin.tar.gz"
-      sha256 "95bcc0decb8aaa235edb3d125c778bb614ac2585d24d9fa43175b422ac5717bf"
+      url "https://github.com/LennardZuendorf/mesh/releases/download/v0.2.1/mesh-0.2.1-x86_64-apple-darwin.tar.gz"
+      sha256 "f5f3c2e3be076ce297e8e75f2a39ead28bd40881174e079a751375da5353e81d"
     end
   end
   on_linux do
     on_arm do
-      url "https://github.com/LennardZuendorf/mesh/releases/download/v0.2.0/mesh-0.2.0-aarch64-unknown-linux-musl.tar.gz"
-      sha256 "f9c954aa8e8793e3c2d97dedd31ab6a36e80d77a9f7d6a1634fff3bfec56df70"
+      url "https://github.com/LennardZuendorf/mesh/releases/download/v0.2.1/mesh-0.2.1-aarch64-unknown-linux-musl.tar.gz"
+      sha256 "9d825fbd140acf12f89ed06bd5bae12af052fa62d5602230f792cb70acac60b6"
     end
     on_intel do
-      url "https://github.com/LennardZuendorf/mesh/releases/download/v0.2.0/mesh-0.2.0-x86_64-unknown-linux-musl.tar.gz"
-      sha256 "d0bbcc05357fc53d5296922a758b0fa7f1940d42df29a89a5dd6ba038f137284"
+      url "https://github.com/LennardZuendorf/mesh/releases/download/v0.2.1/mesh-0.2.1-x86_64-unknown-linux-musl.tar.gz"
+      sha256 "a06ec739b236b9a8ae4b0fa568d27ab8814208959db980f7b3503a049b462572"
     end
   end
 
