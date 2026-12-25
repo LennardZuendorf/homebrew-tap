@@ -9,6 +9,7 @@ package names the project that owns it.
 | `shards-cli` (formula) | `brew install LennardZuendorf/tap/shards-cli` | [LennardZuendorf/shards](https://github.com/LennardZuendorf/shards) |
 | `shards` (cask, desktop app) | `brew install --cask LennardZuendorf/tap/shards` | [LennardZuendorf/shards](https://github.com/LennardZuendorf/shards) |
 | `rproxy` (formula) | `brew install LennardZuendorf/tap/rproxy` | [LennardZuendorf/proxy](https://github.com/LennardZuendorf/proxy) |
+| `rproxy-ui` (cask, menu bar app) | `brew install --cask LennardZuendorf/tap/rproxy-ui` | [LennardZuendorf/proxy](https://github.com/LennardZuendorf/proxy) |
 | `mesh` (formula) | `brew install LennardZuendorf/tap/mesh` | [LennardZuendorf/mesh](https://github.com/LennardZuendorf/mesh) |
 
 The authoritative list is [`packages.json`](packages.json).
@@ -29,6 +30,10 @@ Open Anyway.
 
 **rproxy** installs the single `rproxy` binary and nothing else apart from license notices
 in `pkgshare`. macOS 15 or later and Linux, x86_64 and arm64.
+The `rproxy-ui` cask installs the rproxy Menu Bar app and depends on `rproxy`.
+It requires macOS 15 or later and `rproxy` 0.5.0 or later. To update an older CLI, run
+`brew upgrade LennardZuendorf/tap/rproxy`. If macOS blocks the ad-hoc-signed app on first launch, use
+System Settings → Privacy & Security → Open Anyway.
 
 **mesh** installs the native `meshed` CLI and nothing else. Running `meshed` without a mode syncs
 every configured repository (fetch, commit, merge, push); check a configuration first with

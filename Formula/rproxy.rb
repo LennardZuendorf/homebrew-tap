@@ -7,22 +7,22 @@ class Rproxy < Formula
     depends_on macos: :sequoia
 
     on_arm do
-      url "https://github.com/LennardZuendorf/proxy/releases/download/v0.4.0/rproxy-0.4.0-aarch64-apple-darwin.tar.gz"
-      sha256 "7956192cd0bff1e6fd960e3a0dc2451d5fc308c1f8fd948e148382418b6c4b7c"
+      url "https://github.com/LennardZuendorf/proxy/releases/download/v0.5.0/rproxy-0.5.0-aarch64-apple-darwin.tar.gz"
+      sha256 "df3143544d6d28ad78d2d993613fdaad77f9abe255d1c2c84e34e1dc65232c90"
     end
     on_intel do
-      url "https://github.com/LennardZuendorf/proxy/releases/download/v0.4.0/rproxy-0.4.0-x86_64-apple-darwin.tar.gz"
-      sha256 "98195f5c95b8c88c350f18ddb912a0501d79c7d34da9835b69f3a12f018e49a8"
+      url "https://github.com/LennardZuendorf/proxy/releases/download/v0.5.0/rproxy-0.5.0-x86_64-apple-darwin.tar.gz"
+      sha256 "a3e6561298c9e967b489a4965e85d9084fd236d3ae9fc5a7ce51478a08c81bb7"
     end
   end
   on_linux do
     on_arm do
-      url "https://github.com/LennardZuendorf/proxy/releases/download/v0.4.0/rproxy-0.4.0-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "3be30ec7b3c49701e07d69dbba1e51a289ce9ad271aad6c728452ca9d37125e4"
+      url "https://github.com/LennardZuendorf/proxy/releases/download/v0.5.0/rproxy-0.5.0-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "57b81c973243ce0d8ffe3005a58100aa2ccae56328244be823546a607e5e4e74"
     end
     on_intel do
-      url "https://github.com/LennardZuendorf/proxy/releases/download/v0.4.0/rproxy-0.4.0-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "9fbbcb4c80c5be380703ade8881b90716e11e9e4d3e74618212c8c66797aa930"
+      url "https://github.com/LennardZuendorf/proxy/releases/download/v0.5.0/rproxy-0.5.0-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "0d4f855e23daabe7b76cf1d051f2ebef501bcba300d5f71cf33a4f9395b7442b"
     end
   end
 
