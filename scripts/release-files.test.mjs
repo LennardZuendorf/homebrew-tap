@@ -7,7 +7,7 @@ const read = path => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'
 const sums = name => parseSums(readFileSync(new URL(`./fixtures/sums/${name}.txt`, import.meta.url), 'utf8'));
 const packages = JSON.parse(read('packages.json')).packages;
 // Frozen copies of rendered files with the SHA256SUMS they came from. They never follow a release:
-// the live Formula/ and Casks/ are checked against the real downloads by verify.yml's `fetch` job
+// the live Formula/ and Casks/ are checked against the real downloads by ci.yml's `test` job
 // and by `publish.mjs validate` at render time, so this suite cannot go red because a product shipped.
 const fixture = name => readFileSync(new URL(`./fixtures/packages/${name}.rb`, import.meta.url), 'utf8');
 const rproxy = fixture('rproxy'), cli = fixture('shards-cli'), cask = fixture('shards-cask'), vibe = fixture('vibe-kit');

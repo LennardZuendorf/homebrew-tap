@@ -1,0 +1,180 @@
+name: CI
+
+# One workflow for every package in packages.json. Projects publish only their own files (see
+# README.md); this workflow proves the changed packages parse, audit and install. What runs is
+# decided by scripts/changes.mjs; the commands are in scripts/check.mjs (also `task check`).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# A new push to a pull request cancels the old run. Runs on main are never cancelled or replaced.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+
+jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      lint: ${{ steps.changes.outputs.lint }}
+      test: ${{ steps.changes.outputs.test }}
+      test_macos: ${{ steps.changes.outputs.test_macos }}
+      public_formulae: ${{ steps.changes.outputs.public_formulae }}
+      public_linux: ${{ steps.changes.outputs.public_linux }}
+      public_casks: ${{ steps.changes.outputs.public_casks }}
+      plan: ${{ steps.changes.outputs.plan }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/changes.mjs
+
+  lint:
+    name: lint
+    needs: changes
+    if: needs.changes.outputs.lint == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PLAN: ${{ needs.changes.outputs.plan }}
+      # --online audits call the GitHub API; anonymous calls share a 60/hour limit per runner IP.
+      HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
+      ACTIONLINT_VERSION: 1.7.12
+      ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      # The Ubuntu image ships Linuxbrew but does not put it on PATH.
+      - name: Put Linuxbrew and actionlint on PATH
+        run: |
+          set -eu
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/actionlint.tar.gz" \
+            "https://github.com/rhysd/actionlint/releases/download/v$ACTIONLINT_VERSION/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/actionlint.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar xzf "$RUNNER_TEMP/actionlint.tar.gz" -C "$RUNNER_TEMP/bin" actionlint
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+      - run: node scripts/check.mjs lint
+
+  test:
+    name: test
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      PLAN: ${{ needs.changes.outputs.plan }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Put Linuxbrew on PATH
+        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+      - run: node scripts/check.mjs test
+
+  test-macos:
+    name: test (macos)
+    needs: changes
+    if: needs.changes.outputs.test_macos == 'true'
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      PLAN: ${{ needs.changes.outputs.plan }}
+      HOMEBREW_GITHUB_API_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node scripts/check.mjs test-macos
+
+  # After a merge to main, prove the published tap installs from GitHub (not the workspace).
+  public-formulae:
+    name: public ${{ matrix.token }} on ${{ matrix.runner }}
+    needs: changes
+    if: needs.changes.outputs.public_formulae != '[]'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
+        token: ${{ fromJSON(needs.changes.outputs.public_formulae) }}
+    env:
+      TOKEN: ${{ matrix.token }}
+      LINUX: ${{ needs.changes.outputs.public_linux }}
+    steps:
+      - name: Skip Linux for macOS-only formulae
+        id: gate
+        run: |
+          if [ "$RUNNER_OS" = Linux ] && ! jq -e --arg t "$TOKEN" 'index($t)' <<< "$LINUX" > /dev/null; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Put Linuxbrew on PATH
+        if: steps.gate.outputs.run == 'true' && runner.os == 'Linux'
+        run: echo "/home/linuxbrew/.linuxbrew/bin" >> "$GITHUB_PATH"
+      - name: Install and test from the public tap
+        if: steps.gate.outputs.run == 'true'
+        run: |
+          set -eu
+          brew tap LennardZuendorf/tap
+          if grep -qx trust <<< "$(brew commands --quiet)"; then brew trust --tap LennardZuendorf/tap; fi
+          brew install "LennardZuendorf/tap/$TOKEN"
+          brew test "LennardZuendorf/tap/$TOKEN"
+
+  public-casks:
+    name: public ${{ matrix.token }} cask
+    needs: changes
+    if: needs.changes.outputs.public_casks != '[]'
+    runs-on: macos-15
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        token: ${{ fromJSON(needs.changes.outputs.public_casks) }}
+    env:
+      TOKEN: ${{ matrix.token }}
+    steps:
+      - name: Install and remove from the public tap
+        run: |
+          set -eu
+          brew tap LennardZuendorf/tap
+          if grep -qx trust <<< "$(brew commands --quiet)"; then brew trust --tap LennardZuendorf/tap; fi
+          apps="$RUNNER_TEMP/apps"
+          mkdir -p "$apps"
+          brew install --cask --appdir="$apps" "LennardZuendorf/tap/$TOKEN"
+          brew uninstall --cask "LennardZuendorf/tap/$TOKEN"
+
+  # The single required status check: green only when every job the changes called for is.
+  ci:
+    name: ci
+    needs: [changes, lint, test, test-macos, public-formulae, public-casks]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Every job did what the changes called for
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: node scripts/changes.mjs gate
