@@ -28,6 +28,13 @@
       "platforms": ["macos", "linux"]
     },
     {
+      "token": "rproxy-ui",
+      "type": "cask",
+      "project": "LennardZuendorf/proxy",
+      "platforms": ["macos"],
+      "app": "rproxy Menu Bar.app"
+    },
+    {
       "token": "mesh",
       "type": "formula",
       "project": "LennardZuendorf/mesh",
