@@ -2,12 +2,13 @@
 
 Guidance for agents and contributors. `CLAUDE.md` links here; edit only this file.
 
-This is the shared Homebrew tap. [README.md](README.md) holds the package list and the release
-contract every product follows; read it before you change a workflow or a script.
+This is the shared Homebrew tap. [README.md](README.md) holds the package list and
+[docs/releases.md](docs/releases.md) the release contract every product follows; read both before you change a
+workflow or a script.
 
 ## CI and tests
 
-CI runs only what the changed files can affect. The contract is [Checks](README.md#checks) in the README. Keep it that way:
+CI runs only what the changed files can affect. The contract is [docs/checks.md](docs/checks.md). Keep it that way:
 
 - **One pull request workflow.** Add a step or job to `ci.yml`, never a second workflow for pull requests. `publish.yml`, `notify.yml` and
   `retry.yml` belong to releases.
