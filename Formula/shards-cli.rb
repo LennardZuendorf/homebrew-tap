@@ -5,22 +5,22 @@ class ShardsCli < Formula
 
   on_macos do
     on_arm do
-      url "https://github.com/LennardZuendorf/shards/releases/download/v0.7.0/shards-cli-0.7.0-aarch64-apple-darwin.tar.gz"
-      sha256 "32b4e18d7d3760837115a112d8133c7761d6870baaf7b728bc7ee87e1bde6721"
+      url "https://github.com/LennardZuendorf/shards/releases/download/v0.7.1/shards-cli-0.7.1-aarch64-apple-darwin.tar.gz"
+      sha256 "61b99f5f044439bd6ed920ceed42e33622ce2a8099aa95aaa4767e10080eace6"
     end
     on_intel do
-      url "https://github.com/LennardZuendorf/shards/releases/download/v0.7.0/shards-cli-0.7.0-x86_64-apple-darwin.tar.gz"
-      sha256 "eaeae1c23e5ab3c706055de786f77c6a0a5b4f68c52a28a15d2358ea6c28dfb0"
+      url "https://github.com/LennardZuendorf/shards/releases/download/v0.7.1/shards-cli-0.7.1-x86_64-apple-darwin.tar.gz"
+      sha256 "a0fd005f9d384daf8e52779e05b8d46ac433ef6a385ad4d727bbc953a426bdc6"
     end
   end
   on_linux do
     on_arm do
-      url "https://github.com/LennardZuendorf/shards/releases/download/v0.7.0/shards-cli-0.7.0-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "70bc5bd0ecf3b67d83b16858ca0d20121573828727c97d7572d153753adb6feb"
+      url "https://github.com/LennardZuendorf/shards/releases/download/v0.7.1/shards-cli-0.7.1-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "fe71264a6c109a64c8162b4405aa6b8574146734e2d9de0ef787b3e832493adc"
     end
     on_intel do
-      url "https://github.com/LennardZuendorf/shards/releases/download/v0.7.0/shards-cli-0.7.0-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "55d459095a2412e3a6854ee8ed866c0dbae4b1f80ecc8f1bed31d3e1069247da"
+      url "https://github.com/LennardZuendorf/shards/releases/download/v0.7.1/shards-cli-0.7.1-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "cb8dcdac1438e589af720810fe04d4d85cf988019b6ea048e2e9f27244eaedff"
     end
   end
   conflicts_with "crystal", because: "both install a shards executable"
