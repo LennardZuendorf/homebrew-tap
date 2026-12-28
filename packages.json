@@ -32,7 +32,7 @@
       "type": "cask",
       "project": "LennardZuendorf/proxy",
       "platforms": ["macos"],
-      "app": "rproxy Menu Bar.app"
+      "app": "rproxy.app"
     },
     {
       "token": "mesh",
