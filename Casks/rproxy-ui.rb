@@ -1,19 +1,19 @@
 cask "rproxy-ui" do
   arch arm: "aarch64-apple-darwin", intel: "x86_64-apple-darwin"
 
-  version "0.5.0"
-  sha256 arm:   "2cd5cbd6f5a554ce0551a06e31fb5bdbf8f53bf0e871a95930b985e9ae297ac1",
-         intel: "38e28432273823cea890f320aa790fa6fc049db209bac0a22250124240e0c088"
+  version "0.6.0"
+  sha256 arm:   "f05e0f51ab667f0212ab775ef28b50cff745d62349537c1b2ea99fc8ba65b3dc",
+         intel: "02638aa64fde6959b8b6aae0ff3db37024202a5633eeafb8c90649a997aa2f75"
 
   url "https://github.com/LennardZuendorf/proxy/releases/download/v#{version}/rproxy-ui-#{version}-#{arch}.dmg"
-  name "rproxy Menu Bar"
+  name "rproxy"
   desc "Menu bar controls and status for the rproxy service"
   homepage "https://github.com/LennardZuendorf/proxy"
 
   depends_on formula: "LennardZuendorf/tap/rproxy"
   depends_on macos: :sequoia
 
-  app "rproxy Menu Bar.app"
+  app "rproxy.app"
 
   caveats <<~EOS
     Requires rproxy 0.5.0 or later. To update an older Homebrew installation, run:
