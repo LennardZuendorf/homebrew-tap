@@ -1,9 +1,9 @@
 cask "shards" do
   arch arm: "aarch64-apple-darwin", intel: "x86_64-apple-darwin"
 
-  version "0.7.1"
-  sha256 arm:   "54aca9a423a179fef9531fab981905a3c8fbc612751fe8e29bdaf08d93bc0946",
-         intel: "e0d82d74e09bd258956339e77eb4472f87ef77b4b44c793744cbce7fe4c06728"
+  version "0.7.2"
+  sha256 arm:   "8070eeaaecb71d7e24874b3c7f2029fb8325fd2a61d3223f03409c9d9b714acd",
+         intel: "291dd861f9d8b57addf844baef676d1c35a8ba5bc64189a17f74afe45e3479f1"
 
   url "https://github.com/LennardZuendorf/shards/releases/download/v#{version}/Shards-#{version}-#{arch}.dmg"
   name "Shards"
