@@ -1,28 +1,24 @@
 class Rproxy < Formula
   desc "Local proxy for AI providers"
   homepage "https://github.com/LennardZuendorf/proxy"
+  url "https://github.com/LennardZuendorf/proxy/releases/download/v0.7.1/rproxy-0.7.1-aarch64-apple-darwin.tar.gz"
+  sha256 "677e42ed103d97fabaa9da8ad981bb4b15a8c8882b14b04979c9b0a5fe82c552"
   license "Apache-2.0"
 
-  on_macos do
-    depends_on macos: :sequoia
+  depends_on "node"
 
-    on_arm do
-      url "https://github.com/LennardZuendorf/proxy/releases/download/v0.6.0/rproxy-0.6.0-aarch64-apple-darwin.tar.gz"
-      sha256 "9d4b223f6d5e65940e09bbf2410b62917071e13c90b4e5e70cca39af145c6d8c"
-    end
-    on_intel do
-      url "https://github.com/LennardZuendorf/proxy/releases/download/v0.6.0/rproxy-0.6.0-x86_64-apple-darwin.tar.gz"
-      sha256 "f09c8a30906b1985912ff2e80b6cc8a5ac826c2372bb7d7b086d4c0030b79480"
-    end
+  on_macos do
+    depends_on arch: :arm64
+    depends_on macos: :sequoia
   end
   on_linux do
     on_arm do
-      url "https://github.com/LennardZuendorf/proxy/releases/download/v0.6.0/rproxy-0.6.0-aarch64-unknown-linux-gnu.tar.gz"
-      sha256 "5f3f5a4db045c2db914567a010f7c0d8cc159fd7d6601018cf5b23fe3aa899b5"
+      url "https://github.com/LennardZuendorf/proxy/releases/download/v0.7.1/rproxy-0.7.1-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "35956e81d4e34467b4139e8499abf49825d6d2b56549b1b190feff4f5632a27f"
     end
     on_intel do
-      url "https://github.com/LennardZuendorf/proxy/releases/download/v0.6.0/rproxy-0.6.0-x86_64-unknown-linux-gnu.tar.gz"
-      sha256 "01f954545ae74cddafbc02b5c9f635d0c4ee5536e0ccdca6a588c1159e9d0ccd"
+      url "https://github.com/LennardZuendorf/proxy/releases/download/v0.7.1/rproxy-0.7.1-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "72156510c8b03f393173fc0f8ce6cf090eb8140ab7d1dd066c872790eaecb75a"
     end
   end
 
