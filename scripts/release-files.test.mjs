@@ -60,6 +60,26 @@ test('urlShaPairs expands the committed cask layout', () => {
   assert.equal(urlShaPairs('formula', vibe).length, 4);
 });
 
+test('a single-asset cask validates the published URL and checksum', () => {
+  const project = 'LennardZuendorf/proxy', version = '0.7.1';
+  const asset = 'rproxy-ui-0.7.1-aarch64-apple-darwin.dmg', sha256 = 'a'.repeat(64);
+  const text = `cask "rproxy-ui" do
+  version "${version}"
+  sha256 "${sha256}"
+  url "https://github.com/${project}/releases/download/v#{version}/rproxy-ui-#{version}-aarch64-apple-darwin.dmg"
+  depends_on arch: :arm64
+end`;
+  const input = {
+    project, version, files: [{ path: 'Casks/rproxy-ui.rb', text }],
+    sums: parseSums(`${sha256}  ${asset}\n`),
+    packages: packages.filter(pkg => pkg.token === 'rproxy-ui'),
+  };
+  validateRendered(input);
+  assert.throws(() => validateRendered({ ...input, sums: parseSums(`${'b'.repeat(64)}  ${asset}\n`) }), /sha256 mismatch/);
+  assert.throws(() => urlShaPairs('cask', text.replace('aarch64-apple-darwin.dmg', '#{arch}.dmg')), /arch/);
+  assert.throws(() => urlShaPairs('cask', text.replace('  depends_on arch:', '  arch arm: "arm64", intel: "x86_64"\n  depends_on arch:')), /arch/);
+});
+
 test('a cask whose sha256 keys differ from its arch keys is rejected', () => {
   assert.throws(() => urlShaPairs('cask', cask.replace('intel: "9b41', 'arm64: "9b41')), /arch keys/);
   assert.throws(() => urlShaPairs('cask', cask.replace('sha256 arm:   "', 'sha256 arm64: "')), /arch keys/);
